@@ -194,7 +194,8 @@ function buildInterviewMessage(row) {
   const cls = total >= BENCHMARK_PASS ? "pass" : total >= BENCHMARK_BORDERLINE ? "borderline" : "fail";
   const colorMap = { pass: 1102505, borderline: 16092171, fail: 15679044 };
   const emojiMap = { pass: "✅", borderline: "⚠️", fail: "❌" };
-  const verdictLabel = { pass: "Aprobado — Agendar con Saúl", borderline: "Borderline — Saúl decide", fail: "No pasa" };
+  // 1-dic (Saúl): ya no se agenda con Saúl; si el manager decide contratarlo, lo contrata.
+  const verdictLabel = { pass: "Aprobado — el manager decide si lo contrata", borderline: "Dudoso — el manager decide", fail: "No pasa" };
   const scoreMap = {};
   (row.scores || []).forEach((x) => { scoreMap[x.question_id] = x.score; });
   const breakdown = [1,2,3,4,5,6,7,8,9,10].map((q) => `Q${q}=${scoreMap[q] ?? "–"}`).join(" · ");
@@ -204,8 +205,11 @@ function buildInterviewMessage(row) {
   if (m) { phone = m[1]; notes = notes.slice(m[0].length); }
   const when = new Date(row.submitted_at || Date.now());
   const dateNice = when.toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric", timeZone: "America/New_York" });
-  const ids = cls === "fail" ? [DISCORD_USER_HEADHUNTER] : [DISCORD_USER_HEADHUNTER, RECRUIT_SAUL, RECRUIT_CHARLES];
+  const ids = cls === "fail" ? [DISCORD_USER_HEADHUNTER] : [DISCORD_USER_HEADHUNTER, RECRUIT_CHARLES];
   return {
+    // 1-dic (Saúl): un solo personaje en #hiring-reclutamiento: la Asistente de Reclutamiento.
+    username: "Asistente de Reclutamiento",
+    avatar_url: "https://ar-careers.fly.dev/img/asistente-avatar.png",
     content: ids.map((u) => `<@${u}>`).join(" "),
     allowed_mentions: { users: ids },
     embeds: [{
