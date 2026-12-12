@@ -1700,7 +1700,7 @@
       people.forEach(p=>{ gt.calls+=p.calls||0; gt.contacts+=p.contacts||0; gt.minutes+=p.minutes||0; gt.sms+=p.sms||0; gt.citas+=p.citas||0; gt.apps+=p.apps||0; });
       const ga={visitas:0,aplico:0,neg:0,aprob:0,vend:0,cancel:0};
       const byOri={Propio:{vis:0,vend:0},'Call Center':{vis:0,vend:0},'Walk-in':{vis:0,vend:0},Otro:{vis:0,vend:0}};
-      const _seenV=new Set();
+      const _seenV=new Set(), _seenVis=new Set();
       /* Total del equipo. Con «Todos» o Call Center cada visita cuenta una vez. Con un equipo de
          vendedores de tienda se suma la parte de cada uno (media venta si fue en pareja con alguien
          de la otra tienda): así Orlando + Kissimmee da el total y no se cuenta una venta dos veces. */
@@ -1708,7 +1708,8 @@
       people.forEach(p=>p.recs.forEach(v=>{ const nueva=!_seenV.has(v._vid); _seenV.add(v._vid);
         const w = _porParte ? (v._w||1) : (nueva?1:0);          // el carro: por parte o una sola vez
         const o=byOri[prodOrigin(v)]||byOri.Otro;
-        if(nueva){ ga.visitas++; if(v.applied===true)ga.aplico++; if(v.result==='denied')ga.neg++; if(v.result==='approved')ga.aprob++; o.vis++; }
+        const visNueva=!v._apoyo&&!_seenVis.has(v._vid); if(visNueva)_seenVis.add(v._vid);   // la visita es de quien la lleva, no del apoyo
+        if(visNueva){ ga.visitas++; if(v.applied===true)ga.aplico++; if(v.result==='denied')ga.neg++; if(v.result==='approved')ga.aprob++; o.vis++; }
         const active=v.sale===true&&v.cancelled!==true;
         if(v.sale===true){ga.vend+=w; if(v.cancelled===true)ga.cancel+=w;}
         if(active)o.vend+=w; }));
