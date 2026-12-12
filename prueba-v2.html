@@ -170,7 +170,7 @@
     .hero-cta:hover{background:rgba(255,255,255,.22);}
 
     /* ===== Layout shell: sidebar + main ===== */
-    .shell{display:flex;min-height:calc(100vh - 59px);max-width:1340px;margin:0 auto;}
+    .shell{display:flex;min-height:calc(100vh - 59px);max-width:1560px;margin:0 auto;}
     .sidebar{width:236px;flex-shrink:0;background:white;border-right:1px solid var(--gray-200);padding:18px 12px 40px;overflow-y:auto;}
     .main-content{flex:1;min-width:0;padding:20px 18px 56px;}
     .hamburger{display:none;background:var(--gray-100);border:none;border-radius:9px;width:38px;height:38px;align-items:center;justify-content:center;font-size:17px;cursor:pointer;color:var(--gray-700);}
@@ -1524,7 +1524,7 @@
       const showColor = (r,dark) => r>=60?(dark?'#34d399':'#059669'):r>=45?(dark?'#fbbf24':'#b45309'):(dark?'#fca5a5':'#dc2626');
       const showSub = (st,dark) => { if(!st) return ''; const d=(st.showed||0)+(st.noshow||0); if(!d) return '';
         const r=Math.round((st.showed||0)/d*100);
-        return `<div style="font-size:11px;font-weight:700;line-height:1.2;color:${showColor(r,dark)};">${r}% llegó</div>`; };
+        return `<div style="font-size:11px;font-weight:700;line-height:1.2;color:${showColor(r,dark)};">${r}% llegó <span style="font-weight:500;opacity:.75;">· ${st.showed||0} de ${d}</span></div>`; };
       const showTitle = st => { if(!st) return 'citas agendadas por la persona'; const sin=(st.pending_stale||0), fut=(st.pending_future||0);
         return `Show rate: ${st.showed||0} llegaron · ${st.noshow||0} no llegaron${st.cancelled?` · ${st.cancelled} canceladas`:''}${fut?` · ${fut} todavía por venir`:''}${sin?` · ${sin} sin marcar en el CRM`:''}`; };
       const citaTd = (n,st,num,extra) => `<td style="text-align:right;font-size:${num||15}px;${extra||''}" title="${showTitle(st)}">${n||'—'}${n?showSub(st):''}</td>`;
