@@ -940,6 +940,11 @@
           const p=(obp[ln]=obp[ln]||{name:disp,team:t,tot:outBlank(),loc:{orlando:outBlank(),kissimmee:outBlank()}});
           p.tot[st]+=n; if(p.loc[loc]) p.loc[loc][st]+=n; });
         window._outcomeByPerson=obp;
+        // ===== Resultado por FECHA DE LA CITA (única fuente del show rate) =====
+        try{
+          const cf=await fetch(`${SUPA_URL}/rest/v1/rpc/appt_por_fecha_cita`,{method:'POST',headers:SUPA_HEADERS,body:_body});
+          window._citaFecha=(await arrOf(cf)).map(x=>{ const nm=rid[x.created_by_user_id]; return {ln:nm?canonName(nm).toLowerCase():'',loc:CAL_LOC[x.calendar_id]||'otro',estado:x.estado,n:+x.n||0}; });
+        }catch(e){ window._citaFecha=[]; }
         // ===== Citas sin marcar — MISMO período y misma lógica que el bucket 'pending_stale' del show ratio =====
         try{
           const stR=await fetch(`${SUPA_URL}/rest/v1/rpc/appt_stale_list`,{method:'POST',headers:SUPA_HEADERS,body:_body});
@@ -1194,9 +1199,10 @@
       const isMgr=me.role==='manager';
       let nav;
       if(isMgr){
-        nav=[{v:'produccion',ico:'📋',lbl:'Producción'},{v:'tendencias',ico:'📈',lbl:'Análisis'},{v:'efectividad',ico:'📊',lbl:'Efectividad'},{v:'setters',ico:'📞',lbl:'Setters'},
-             {v:'closers',ico:'🎯',lbl:'Closers'},{v:'recon',ico:'📅',lbl:'Calendario'}];
-        if(isAdmin())nav.push({v:'settings',ico:'⚙️',lbl:'Settings'});
+        // Una sola pantalla con números de una sola fuente. Análisis, Efectividad, Setters, Closers y
+        // Calendario repetían lo mismo con otras cuentas (12-dic): fuera del menú hasta alinearlas.
+        nav=[{v:'produccion',ico:'📋',lbl:'Producción'}];
+        if(isAdmin())nav.push({v:'settings',ico:'⚙️',lbl:'Accesos'});
       }else{
         nav=[{v:'profile',ico:'⭐',lbl:'Mi producción',self:true},
              {v:me.role==='closer'?'closers':'setters',ico:'🏆',lbl:'Mi ranking'}];
@@ -1218,7 +1224,7 @@
       if(isMgr)locHtml=`<div class="side-section"><div class="side-title">Locación</div>
         ${[['all','Ambas'],['Orlando','Orlando'],['Kissimmee','Kissimmee']].map(([v,l])=>`<button class="period-item ${filterLoc===v?'active':''}" onclick="setLoc('${v}')">${l}</button>`).join('')}</div>`;
       let teamHtml='';
-      if(isMgr){
+      if(false){
         const all=teamList(),f=all.filter(t=>t.name.toLowerCase().includes(teamFilter.toLowerCase()));
         teamHtml=`<div class="side-section"><div class="side-title">Equipo (${all.length})</div>
           <input class="team-search" placeholder="Buscar persona…" value="${escapeAttr(teamFilter)}" oninput="teamFilter=this.value;renderSidebar();var _s=document.querySelector('.team-search');if(_s){_s.focus();_s.setSelectionRange(_s.value.length,_s.value.length);}">
@@ -1499,6 +1505,18 @@
       }
       return true;
     }
+    /* SHOW RATE — una sola definición en todo el tablero.
+       Fuente: el calendario del CRM, por el día de la cita (no el día en que se agendó).
+       De las citas cuyo día ya pasó: llegaron ÷ (llegaron + no llegaron + cancelaron + sin marcar).
+       Las inválidas (duplicadas o error) y las que aún no llegan no cuentan. */
+    function citaShow(filtro){
+      const o={showed:0,noshow:0,cancelled:0,sin_marcar:0,por_venir:0,invalid:0};
+      (window._citaFecha||[]).forEach(x=>{ if(filtro&&!filtro(x))return; o[x.estado]=(o[x.estado]||0)+x.n; });
+      o.vencidas=o.showed+o.noshow+o.cancelled+o.sin_marcar;
+      o.rate=o.vencidas?Math.round(o.showed/o.vencidas*100):null;
+      return o;
+    }
+    const META_TIENDA=35;
     function renderProduccion(s){
       const dialer=window._dialerByAgent||{}, teamMap=window._agentTeam||{}, names=window._agentNames||{};
       window._prodRec={}; _prodKey=0;
@@ -1555,20 +1573,15 @@
       const proyNum = act => Math.round(act/DL.elapsed*DL.total*10)/10;
       const proyTd = (act,num,dark) => !DL ? '' :
         `<td style="text-align:center;border-left:1px solid ${dark?'var(--gray-600)':'var(--gray-200)'};font-size:${num||15}px;font-weight:800;color:${act>0?(dark?'#fbbf24':'#b45309'):(dark?'#6b7280':'var(--gray-300)')};" title="${act>0?`${fmtW(act)} ventas activas en ${DL.elapsed} días trabajados → a este ritmo cierra el mes con ${fmtW(proyNum(act))} (${DL.total} días de trabajo, lunes a sábado)`:'sin ventas todavía'}">${act>0?fmtW(proyNum(act)):'—'}</td>`;
-      /* Show rate — UNA sola definición en toda la tabla: de las citas que agendó la persona,
-         cuántas llegaron al dealer según el reporte diario. Closer = sus visitas propias;
-         Call Center = las visitas de sus citas. (El 12-dic se probó además el marcado del
-         calendario y daba otro número al lado de este: confundía, se quitó.) */
-      const showDe = key => { const p=P[key]; if(!p || !(p.citas>0)) return null;
-        const n=prodAgg(p.team==='cc' ? p.recs : p.recs.filter(v=>prodOrigin(v)==='Propio')).visitas;
-        if(n>p.citas) return null;   // más visitas que citas: vinieron sin cita agendada, el % no dice nada
-        return {showed:n, noshow:p.citas-n}; };
+      const locCita = x => filterLoc==='all' || x.loc===filterLoc.toLowerCase();
+      const showDe = key => { const o=citaShow(x=>x.ln===key&&locCita(x)); if(!o.vencidas) return null;
+        return {showed:o.showed, noshow:o.vencidas-o.showed, sinMarcar:o.sin_marcar}; };
       const showColor = (r,dark) => r>=60?(dark?'#34d399':'#059669'):r>=45?(dark?'#fbbf24':'#b45309'):(dark?'#fca5a5':'#dc2626');
       const showSub = (st,dark) => { if(!st) return ''; const d=(st.showed||0)+(st.noshow||0); if(!d) return '';
         const r=Math.round((st.showed||0)/d*100);
         return `<div style="font-size:11px;font-weight:700;line-height:1.2;color:${showColor(r,dark)};">${r}% llegó <span style="font-weight:500;opacity:.75;">· ${fmtW(st.showed||0)} de ${fmtW(d)}</span></div>`; };
-      const showTitle = st => st ? `De las ${fmtW(st.showed+st.noshow)} citas que agendó, ${fmtW(st.showed)} llegaron al dealer (visitas del reporte diario)` : 'citas agendadas por la persona';
-      const citaTd = (n,st,num,extra) => `<td style="text-align:right;font-size:${num||15}px;${extra||''}" title="${showTitle(st)}">${n||'—'}${n?showSub(st):''}</td>`;
+      const showTitle = st => st ? `De sus ${fmtW(st.showed+st.noshow)} citas cuyo día ya pasó, ${fmtW(st.showed)} llegaron según el calendario${st.sinMarcar?` · ${st.sinMarcar} sin marcar`:''}` : 'citas agendadas por la persona';
+      const citaTd = (n,st,num,extra) => `<td style="text-align:right;font-size:${num||15}px;${extra||''}" title="${showTitle(st)}">${n||(st?'0':'—')}${showSub(st)}</td>`;
       const matchTeam=p=> teamF==='all' ? true : teamF==='none' ? !p.team : p.team===teamF;
       const people=Object.values(P).filter(p=>(p.recs.length>0||p.calls>0||p.citas>0||p.apps>0)&&matchTeam(p))
         .sort((a,b)=>{
@@ -1676,8 +1689,9 @@
         if(v.sale===true){ga.vend++; if(v.cancelled===true)ga.cancel++;}
         const o=byOri[prodOrigin(v)]||byOri.Otro; o.vis++; if(active)o.vend++; }));
       const num0=n=>n?n.toLocaleString('en-US'):'—';
-      const gShow={showed:0,noshow:0};
-      people.forEach(p=>{ const st=showDe(p.key); if(st){ gShow.showed+=st.showed; gShow.noshow+=st.noshow; } });
+      const _keys=new Set(people.map(p=>p.key));
+      const _go=citaShow(x=>locCita(x)&&(teamF==='all'||_keys.has(x.ln)));
+      const gShow={showed:_go.showed,noshow:_go.vencidas-_go.showed,sinMarcar:_go.sin_marcar};
       // Cita → visita del equipo: visitas que nacieron de una cita (todo menos walk-in) ÷ citas agendadas.
       const visDeCita = ga_ => ga_.visitas - byOri['Walk-in'].vis;
       const fc=(n,pct)=>`<td style="text-align:center;color:#fff;"><span style="font-size:16px;font-weight:800;">${n?fmtW(n):'—'}</span>${pct?`<div style="font-size:11px;color:#cbd5e1;font-weight:600;">${pct}</div>`:''}</td>`;
@@ -1691,7 +1705,7 @@
         <td style="text-align:right;color:#fff;font-size:16px;font-weight:800;">${num0(gt.minutes)}</td>
         <td style="text-align:right;color:#fff;font-size:16px;font-weight:800;">${num0(gt.sms)}</td>
         <td style="text-align:right;color:#fff;font-size:16px;font-weight:800;">${gt.apps||'—'}</td>
-        <td style="text-align:right;color:#fff;font-size:16px;font-weight:800;" title="${showTitle(gShow)}">${gt.citas||'—'}${gt.citas?showSub(gShow,true):''}</td>
+        <td style="text-align:right;color:#fff;font-size:16px;font-weight:800;" title="${showTitle(gShow)}">${gt.citas||'—'}${showSub(gShow,true)}</td>
         ${fc(ga.visitas)}
         ${fc(ga.aplico, ga.visitas?pctTxt(ga.aplico,ga.visitas):'')}
         <td style="text-align:center;color:#fca5a5;font-size:16px;font-weight:800;">${ga.neg?fmtW(ga.neg):'—'}</td>
@@ -1707,16 +1721,36 @@
           ${oriChip('Propio',byOri.Propio)}${oriChip('Call Center',byOri['Call Center'])}${oriChip('Walk-in',byOri['Walk-in'])}${oriChip('Otro',byOri.Otro)}
         </td></tr>`;
 
-      const _gd=(gShow.showed||0)+(gShow.noshow||0), _gsr=_gd?Math.round(gShow.showed/_gd*100):null;
-      const tarjeta=(lbl,val,nota,color)=>`<div class="section-card" style="padding:12px 16px;flex:1;min-width:150px;margin-bottom:0;"><div style="font-size:12px;color:var(--gray-500);font-weight:600;white-space:nowrap;">${lbl}</div><div style="font-size:28px;font-weight:800;color:${color||'var(--gray-900)'};line-height:1.15;margin-top:2px;">${val}</div><div class="pt-nota" style="font-size:11px;font-weight:600;color:var(--gray-500);margin-top:1px;white-space:nowrap;">${nota||'&nbsp;'}</div></div>`;
-      const franja = rows ? `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
-        ${tarjeta('Ventas activas', fmtW(activeTot), ga.cancel?`${fmtW(ga.cancel)} canceladas aparte`:'sin canceladas', '#059669')}
-        ${DL?tarjeta('Proyección del mes', activeTot>0?fmtW(proyNum(activeTot)):'—', `día ${DL.elapsed} de ${DL.total} de trabajo`, '#b45309'):''}
-        ${tarjeta('Show rate', _gsr===null?'—':_gsr+'%', _gd?`${fmtW(gShow.showed)} de ${fmtW(_gd)} citas llegaron`:'sin citas en el período', _gsr===null?null:showColor(_gsr))}
-        ${tarjeta('Visita → venta', ga.visitas?pctTxt(activeTot,ga.visitas):'—', ga.visitas?`${fmtW(activeTot)} de ${fmtW(ga.visitas)} visitas`:'')}
-        ${tarjeta('Visitas', ga.visitas?fmtW(ga.visitas):'—', ga.visitas?`${pctTxt(ga.aplico,ga.visitas)} aplicó · ${pctTxt(ga.aprob,ga.aplico)||'0%'} aprobó`:'')}
-        ${tarjeta('Citas agendadas', gt.citas?num0(gt.citas):'—', `${num0(gt.calls)} llamadas`)}
-      </div>` : '';
+      const esMes = filterPeriod==='mtd' || /^\d{4}-\d{2}$/.test(filterPeriod);
+      const tienda = loc => { const a={vis:0,sinCita:0,apl:0,apr:0,vend:0,cancel:0};
+        allReports.forEach(r=>{ if(!inPeriod(r.date)||r.location!==loc) return; (r.visits||[]).forEach(v=>{ a.vis++; if(v.scheduled_by==='Walk-in')a.sinCita++; if(v.applied===true)a.apl++; if(v.result==='approved')a.apr++; if(v.sale===true){ a.vend++; if(v.cancelled===true)a.cancel++; } }); });
+        a.act=a.vend-a.cancel; a.cita=citaShow(x=>x.loc===loc.toLowerCase()); return a; };
+      const paso=(lbl,val,sub,col)=>`<div style="flex:1;min-width:74px;"><div style="font-size:11px;color:var(--gray-500);font-weight:600;white-space:nowrap;">${lbl}</div><div style="font-size:20px;font-weight:800;line-height:1.15;color:var(--gray-900);">${val}</div><div style="font-size:11px;font-weight:700;line-height:1.25;color:${col||'var(--gray-500)'};">${sub||'&nbsp;'}</div></div>`;
+      const tarjetaTienda = loc => { const t=tienda(loc), c=t.cita;
+        const proy = DL ? Math.round(t.act/DL.elapsed*DL.total) : null;
+        const falta = Math.max(0, META_TIENDA-t.act);
+        const col = !esMes ? 'var(--gray-900)' : (proy!==null?proy:t.act)>=META_TIENDA ? '#059669' : (proy!==null?proy:t.act)>=META_TIENDA*0.7 ? '#b45309' : '#dc2626';
+        const ancho = Math.min(100, Math.round(t.act/META_TIENDA*100));
+        const nota = !esMes ? `${t.cancel?t.cancel+' canceladas aparte':'ventas del período'}`
+          : DL ? `A este ritmo cierra el mes en ${proy} · faltan ${falta} en ${DL.total-DL.elapsed} días de trabajo`
+          : (t.act>=META_TIENDA ? 'Llegó a la meta' : `Faltaron ${falta} para la meta`);
+        return `<div class="section-card" style="flex:1;min-width:420px;padding:14px 18px;margin-bottom:0;">
+          <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
+            <div style="font-size:15px;font-weight:800;">${loc}</div>
+            <div style="font-size:30px;font-weight:800;line-height:1;color:${col};">${t.act}</div>
+            <div style="font-size:14px;font-weight:700;color:var(--gray-500);">${esMes?`de ${META_TIENDA} ventas`:'ventas'}</div>
+            <div style="font-size:12px;font-weight:600;color:var(--gray-500);margin-left:auto;">${nota}</div>
+          </div>
+          ${esMes?`<div style="height:6px;border-radius:4px;background:var(--gray-100);margin:9px 0 2px;overflow:hidden;"><div style="height:100%;width:${ancho}%;background:${col};"></div></div>`:''}
+          <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap;">
+            ${paso('Citas del período', c.vencidas, c.sin_marcar?`${c.sin_marcar} sin marcar`:(c.por_venir?`${c.por_venir} por venir`:''), c.sin_marcar?'#dc2626':null)}
+            ${paso('Llegaron', c.showed, c.rate===null?'':`${c.rate}% de citas`, c.rate===null?null:showColor(c.rate))}
+            ${paso('Visitas', t.vis, t.sinCita?`${t.sinCita} sin cita`:'')}
+            ${paso('Aplicaron', t.apl, t.vis?pctTxt(t.apl,t.vis)+' de visitas':'')}
+            ${paso('Aprobados', t.apr, t.apl?pctTxt(t.apr,t.apl)+' de aplicados':'')}
+            ${paso('Vendidos', t.vend, t.apr?pctTxt(t.vend,t.apr)+' de aprobados':'')}
+          </div></div>`; };
+      const franja = `<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px;">${(filterLoc==='all'?['Orlando','Kissimmee']:[filterLoc]).map(tarjetaTienda).join('')}</div>`;
       const cards=people.map(p=>{
         const a=prodAgg(p.recs), act=a.vend-a.cancel, st=showDe(p.key), open=window._prodOpen.has(p.key);
         const sd=st?(st.showed||0)+(st.noshow||0):0, sr=sd?Math.round(st.showed/sd*100):null;
