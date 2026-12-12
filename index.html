@@ -676,6 +676,13 @@
         window._myAccess=rows[0]||{role:'viewer',can_history:true,active:true};
         // El ROL de Settings decide qué ve: admin/manager → todo el dashboard; viewer/agent → solo lo suyo.
         // La lista MANAGERS del código queda de respaldo (managers base).
+        // Quien es manager en el CRM (crm_roster) es manager aquí también, aunque su fila de
+        // acceso haya nacido como viewer la primera vez que abrió (le pasó a Emilio, 12-dic).
+        let mgrCRM=false;
+        try{ if(me.name){ const nm=me.name.trim().replace(/\s+/g,' ').replace(/[*,()]/g,'');
+          const rc=await fetch(`${SUPA_URL}/rest/v1/crm_roster?team=eq.manager&active=is.true&name=ilike.${encodeURIComponent(nm)}&select=name&limit=1`,{headers:SUPA_HEADERS});
+          const jc=await rc.json(); mgrCRM=Array.isArray(jc)&&jc.length>0; } }catch(e){}
+        if(mgrCRM && window._myAccess.role==='viewer') window._myAccess={...window._myAccess,role:'manager'};
         const isMgr = ['admin','manager'].includes(window._myAccess.role) || me.role==='manager';
         me.role = isMgr ? 'manager' : 'agent';
         view = isMgr ? 'produccion' : 'profile';
