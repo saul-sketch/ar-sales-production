@@ -1581,7 +1581,7 @@
       const propiasDe = p => p.team==='cc' ? p.recs : p.recs.filter(v=>prodOrigin(v)==='Propio');
       const proyNum = act => Math.round(act/DL.elapsed*DL.total*10)/10;
       const proyTd = (act,num,dark) => !DL ? '' :
-        `<td style="text-align:center;border-left:1px solid ${dark?'var(--gray-600)':'var(--gray-200)'};font-size:${num||15}px;font-weight:800;color:${act>0?(dark?'#fbbf24':'#b45309'):(dark?'#6b7280':'var(--gray-300)')};" title="${act>0?`${fmtW(act)} ventas de producción propia en ${DL.elapsed} días trabajados → a este ritmo cierra el mes con ${fmtW(proyNum(act))} propias (${DL.total} días de trabajo, lunes a sábado)`:'sin ventas propias todavía'}">${act>0?fmtW(proyNum(act)):'—'}</td>`;
+        `<td style="text-align:center;border-left:1px solid ${dark?'var(--gray-600)':'var(--gray-200)'};font-size:${num||15}px;font-weight:800;color:${act>0?(dark?'#fbbf24':'#b45309'):(dark?'#fca5a5':'#dc2626')};" title="${act>0?`${fmtW(act)} ventas de producción propia en ${DL.elapsed} días trabajados → a este ritmo cierra el mes con ${fmtW(proyNum(act))} propias (${DL.total} días de trabajo, lunes a sábado)`:'sin ventas propias todavía'}">${act>0?fmtW(proyNum(act)):'0'}</td>`;
       const locCita = x => filterLoc==='all' || x.loc===filterLoc.toLowerCase();
       const showDe = key => { const o=citaShow(x=>x.ln===key&&locCita(x)); if(!o.vencidas) return null;
         return {showed:o.showed, noshow:o.vencidas-o.showed, sinMarcar:o.sin_marcar}; };
