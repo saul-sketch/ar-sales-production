@@ -1570,11 +1570,12 @@
         vend:    p => prodAgg(p.recs).vend,
         cancel:  p => prodAgg(p.recs).cancel,
         ratio:   p => { const a=prodAgg(p.recs); return a.visitas ? (a.vend-a.cancel)/a.visitas : -1; },
+        proyt:   p => { const a=prodAgg(p.recs); return a.vend-a.cancel; },
         proy:    p => { const a=prodAgg(p.team==='cc'?p.recs:p.recs.filter(v=>prodOrigin(v)==='Propio')); return a.vend-a.cancel; }
       };
       // Proyección de cierre de mes: ventas activas ÷ días trabajados × días de trabajo del mes.
       const DL = diasLaborablesMes();
-      const NCOL = DL ? 14 : 13;
+      const NCOL = DL ? 15 : 13;
       /* La proyección de cada persona se calcula SOLO con lo que ella generó: el closer con sus
          visitas propias (no las que le pasó el Call Center ni los walk-in); el Call Center con las
          visitas de sus citas. Si no, se proyecta a alguien con ventas que no produjo. */
@@ -1582,6 +1583,9 @@
       const proyNum = act => Math.round(act/DL.elapsed*DL.total*10)/10;
       const proyTd = (act,num,dark) => !DL ? '' :
         `<td style="text-align:center;border-left:1px solid ${dark?'var(--gray-600)':'var(--gray-200)'};font-size:${num||15}px;font-weight:800;color:${act>0?(dark?'#fbbf24':'#b45309'):(dark?'#fca5a5':'#dc2626')};" title="${act>0?`${fmtW(act)} ventas de producción propia en ${DL.elapsed} días trabajados → a este ritmo cierra el mes con ${fmtW(proyNum(act))} propias (${DL.total} días de trabajo, lunes a sábado)`:'sin ventas propias todavía'}">${act>0?fmtW(proyNum(act)):'0'}</td>`;
+      // Proyección total: con TODO lo que ha cerrado la persona, venga de quien venga la cita.
+      const proyTotTd = (act,num,dark) => !DL ? '' :
+        `<td style="text-align:center;font-size:${num||15}px;font-weight:800;color:${act>0?(dark?'#fff':'var(--gray-900)'):(dark?'#9ca3af':'var(--gray-400)')};" title="${fmtW(act)} ventas activas en total (propias y de citas de otros) en ${DL.elapsed} días trabajados → a este ritmo cierra el mes con ${fmtW(proyNum(act))}">${act>0?fmtW(proyNum(act)):'0'}</td>`;
       const locCita = x => filterLoc==='all' || x.loc===filterLoc.toLowerCase();
       const showDe = key => { const o=citaShow(x=>x.ln===key&&locCita(x)); if(!o.vencidas) return null;
         return {showed:o.showed, noshow:o.vencidas-o.showed, sinMarcar:o.sin_marcar}; };
@@ -1634,7 +1638,7 @@
         const sub=(p,col,tt)=>p?`<div style="font-size:11px;color:${col||'var(--gray-700)'};font-weight:${col?700:600};line-height:1.2;"${tt?` title="${tt}"`:''}>${p}</div>`:'';
         const cell=(n,key,pct,extra,col,tt)=>`<td style="text-align:center;${extra||''}" ${n?`class="clickable-row" onclick="event.stopPropagation();prodShow('${key}','${dim}')"${tt?'':' title="ver"'}`:''}><span style="font-size:${num}px;font-weight:700;${n?'':'color:var(--gray-400);'}">${n?fmtW(n):'0'}</span>${n?sub(pct,col,tt):''}</td>`;
         const cancelCell=`<td style="text-align:center;font-size:${num}px;color:${a.cancel?'var(--red)':'var(--gray-300)'};" title="ventas que luego se cancelaron">${a.cancel?fmtW(a.cancel):'0'}</td>`;
-        return `${cell(a.visitas,kV,'')}${cell(a.aplico,kAp,pctTxt(a.aplico,a.visitas),'',semColor(a.aplico,a.visitas,REF.aplico),semTitle(a.aplico,a.visitas,REF.aplico,'Aplicaron de las visitas'))}${cell(a.aprob,kApr,pctTxt(a.aprob,a.aplico),'',semColor(a.aprob,a.aplico,REF.aprob),semTitle(a.aprob,a.aplico,REF.aprob,'Aprobados de los que aplicaron'))}${cell(a.vend,kVe,pctTxt(a.vend,a.aprob),'font-weight:700;',semColor(a.vend,a.aprob,REF.vend),semTitle(a.vend,a.aprob,REF.vend,'Vendidos de los aprobados'))}${cancelCell}${DL?(conProy?proyTd((x=>x.vend-x.cancel)(prodAgg(propias||recs)),num):'<td style="border-left:1px solid var(--gray-200);"></td>'):''}<td style="text-align:center;font-weight:700;font-size:${num}px;color:${a.visitas?(semColor(a.vend-a.cancel,a.visitas,REF.ratio)||'var(--gray-900)'):'var(--gray-300)'};${DL?'':'border-left:1px solid var(--gray-200);'}" title="${a.visitas?semTitle(a.vend-a.cancel,a.visitas,REF.ratio,'Ventas activas de las visitas'):''}">${a.visitas?pctTxt(a.vend-a.cancel,a.visitas):'—'}</td>`;
+        return `${cell(a.visitas,kV,'')}${cell(a.aplico,kAp,pctTxt(a.aplico,a.visitas),'',semColor(a.aplico,a.visitas,REF.aplico),semTitle(a.aplico,a.visitas,REF.aplico,'Aplicaron de las visitas'))}${cell(a.aprob,kApr,pctTxt(a.aprob,a.aplico),'',semColor(a.aprob,a.aplico,REF.aprob),semTitle(a.aprob,a.aplico,REF.aprob,'Aprobados de los que aplicaron'))}${cell(a.vend,kVe,pctTxt(a.vend,a.aprob),'font-weight:700;',semColor(a.vend,a.aprob,REF.vend),semTitle(a.vend,a.aprob,REF.vend,'Vendidos de los aprobados'))}${cancelCell}${DL?(conProy?proyTd((x=>x.vend-x.cancel)(prodAgg(propias||recs)),num)+proyTotTd(a.vend-a.cancel,num):'<td style="border-left:1px solid var(--gray-200);"></td><td></td>'):''}<td style="text-align:center;font-weight:700;font-size:${num}px;color:${a.visitas?(semColor(a.vend-a.cancel,a.visitas,REF.ratio)||'var(--gray-900)'):'var(--gray-300)'};${DL?'':'border-left:1px solid var(--gray-200);'}" title="${a.visitas?semTitle(a.vend-a.cancel,a.visitas,REF.ratio,'Ventas activas de las visitas'):''}">${a.visitas?pctTxt(a.vend-a.cancel,a.visitas):'—'}</td>`;
       };
       const dcell=(v,cls,num)=>`<td style="text-align:right;font-size:${num||15}px;${cls||''}">${v||'<span style="color:var(--gray-400);">0</span>'}</td>`;
       // Número con una barrita debajo: de un vistazo se ve quién trabajó más el teléfono.
@@ -1692,11 +1696,16 @@
       const ga={visitas:0,aplico:0,neg:0,aprob:0,vend:0,cancel:0};
       const byOri={Propio:{vis:0,vend:0},'Call Center':{vis:0,vend:0},'Walk-in':{vis:0,vend:0},Otro:{vis:0,vend:0}};
       const _seenV=new Set();
-      people.forEach(p=>p.recs.forEach(v=>{ if(_seenV.has(v._vid))return; _seenV.add(v._vid);
-        ga.visitas++; if(v.applied===true)ga.aplico++; if(v.result==='denied')ga.neg++; if(v.result==='approved')ga.aprob++;
+      /* Total del equipo. Con «Todos» o Call Center cada visita cuenta una vez. Con un equipo de
+         vendedores de tienda se suma la parte de cada uno (media venta si fue en pareja con alguien
+         de la otra tienda): así Orlando + Kissimmee da el total y no se cuenta una venta dos veces. */
+      const _porParte = teamF==='orlando' || teamF==='kissimmee';
+      people.forEach(p=>p.recs.forEach(v=>{ let w=1;
+        if(_porParte) w=v._w||1; else { if(_seenV.has(v._vid))return; _seenV.add(v._vid); }
+        ga.visitas+=w; if(v.applied===true)ga.aplico+=w; if(v.result==='denied')ga.neg+=w; if(v.result==='approved')ga.aprob+=w;
         const active=v.sale===true&&v.cancelled!==true;
-        if(v.sale===true){ga.vend++; if(v.cancelled===true)ga.cancel++;}
-        const o=byOri[prodOrigin(v)]||byOri.Otro; o.vis++; if(active)o.vend++; }));
+        if(v.sale===true){ga.vend+=w; if(v.cancelled===true)ga.cancel+=w;}
+        const o=byOri[prodOrigin(v)]||byOri.Otro; o.vis+=w; if(active)o.vend+=w; }));
       const num0=n=>n?n.toLocaleString('en-US'):'0';
       const _keys=new Set(people.map(p=>p.key));
       const _go=citaShow(x=>locCita(x)&&(teamF==='all'||_keys.has(x.ln)));
@@ -1706,7 +1715,7 @@
       const fc=(n,pct)=>`<td style="text-align:center;color:#fff;"><span style="font-size:16px;font-weight:800;">${n?fmtW(n):'0'}</span>${pct?`<div style="font-size:11px;color:#cbd5e1;font-weight:600;">${pct}</div>`:''}</td>`;
       const tName={all:'Todos',cc:'Call Center',orlando:'Closers Orlando',kissimmee:'Closers Kissimmee',none:'Sin equipo'}[teamF]||'Todos';
       const activeTot=ga.vend-ga.cancel;
-      const oriChip=(lbl,o)=>o.vis?`<span style="display:inline-block;margin-right:16px;white-space:nowrap;"><b style="color:#fff;">${lbl}</b> <span style="color:#fff;font-weight:800;">${o.vend}</span><span style="color:#9ca3af;"> vend · ${o.vis} vis</span></span>`:'';
+      const oriChip=(lbl,o)=>o.vis?`<span style="display:inline-block;margin-right:16px;white-space:nowrap;"><b style="color:#fff;">${lbl}</b> <span style="color:#fff;font-weight:800;">${fmtW(o.vend)}</span><span style="color:#9ca3af;"> ventas de ${fmtW(o.vis)} visitas</span></span>`:'';
       const footer=`<tr style="background:var(--gray-800);border-top:3px solid var(--gray-900);">
         <td style="font-weight:800;color:#fff;white-space:nowrap;">Σ TOTAL EQUIPO<div style="font-size:10px;color:#cbd5e1;font-weight:400;">${people.length} personas · ${tName} · cada venta 1 vez</div></td>
         <td style="text-align:right;color:#fff;font-size:16px;font-weight:800;">${num0(gt.calls)}</td>
@@ -1720,12 +1729,12 @@
         ${fc(ga.aprob, ga.aplico?pctTxt(ga.aprob,ga.aplico):'')}
         ${fc(ga.vend, ga.aprob?pctTxt(ga.vend,ga.aprob):'')}
         <td style="text-align:center;color:#fca5a5;font-size:16px;font-weight:800;">${ga.cancel?fmtW(ga.cancel):'0'}</td>
-        ${proyTd(activeTot,16,true).replace('de producción propia','activas del equipo').replace(' propias (',' (')}
+        ${DL?`<td style="border-left:1px solid var(--gray-600);"></td>`:''}${proyTotTd(activeTot,16,true)}
         <td style="text-align:center;color:#fff;font-size:16px;font-weight:800;${DL?'':'border-left:1px solid var(--gray-600);'}" title="ventas activas ÷ visitas">${ga.visitas?pctTxt(activeTot,ga.visitas):'—'}</td>
       </tr>
       <tr style="background:var(--gray-800);border-top:1px solid var(--gray-700);">
         <td colspan="${NCOL}" style="padding:5px 10px 9px;font-size:11px;">
-          <span style="color:#9ca3af;text-transform:uppercase;letter-spacing:.04em;margin-right:12px;">Origen de las ${activeTot} ventas activas:</span>
+          <span style="color:#9ca3af;text-transform:uppercase;letter-spacing:.04em;margin-right:12px;">Origen de las ${fmtW(activeTot)} ventas activas:</span>
           ${oriChip('Propio',byOri.Propio)}${oriChip('Call Center',byOri['Call Center'])}${oriChip('Walk-in',byOri['Walk-in'])}${oriChip('Otro',byOri.Otro)}
         </td></tr>`;
 
@@ -1784,10 +1793,10 @@
         <div class="prod-cards">${cards}</div>
         <div class="section-card prod-card" style="padding:0;overflow:hidden;margin-top:12px;">
           <div class="table-wrap"><table class="prod-table"><thead>
-          <tr class="grp"><th></th><th class="g" colspan="5">Trabajo del período</th><th class="g" colspan="6">De la cita a la venta</th><th class="g" colspan="${DL?2:1}">Resultado</th></tr>
+          <tr class="grp"><th></th><th class="g" colspan="5">Trabajo del período</th><th class="g" colspan="6">De la cita a la venta</th><th class="g" colspan="${DL?3:2}">Resultado</th></tr>
           <tr class="cols">
             ${cabecera('nombre','Vendedor','left')}${cabecera('calls','Llamadas','right')}${cabecera('contacts','Contactos','right')}${cabecera('minutes','Minutos','right')}${cabecera('sms','SMS','right')}${cabecera('apps','Aplicaciones','right')}${cabecera('citas','Citas','right')}
-            ${cabecera('vis','Visitas','center')}${cabecera('aplico','Aplicó','center')}${cabecera('aprob','Aprobó','center')}${cabecera('vend','Vendió','center')}${cabecera('cancel','Canceló','center')}${DL?cabecera('proy','Proyección propia','center','border-left:1px solid var(--gray-200);'):''}${cabecera('ratio','Visita → venta','center',DL?'':'border-left:1px solid var(--gray-200);')}
+            ${cabecera('vis','Visitas','center')}${cabecera('aplico','Aplicó','center')}${cabecera('aprob','Aprobó','center')}${cabecera('vend','Vendió','center')}${cabecera('cancel','Canceló','center')}${DL?cabecera('proy','Proyección propia','center','border-left:1px solid var(--gray-200);')+cabecera('proyt','Proyección total','center'):''}${cabecera('ratio','Visita → venta','center',DL?'':'border-left:1px solid var(--gray-200);')}
           </tr></thead><tbody>${rows?rows+footer:'<tr><td colspan="${NCOL}" class="empty">Sin producción en este día</td></tr>'}</tbody></table></div>
         </div>`;
       try{ const tb=document.querySelector('.topbar'); if(tb) document.documentElement.style.setProperty('--prod-top', tb.offsetHeight+'px'); }catch(e){}
