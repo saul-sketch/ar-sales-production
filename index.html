@@ -1548,7 +1548,9 @@
         if(!closers.length){ eP(SIN_CERRADOR).recs.push(rec); }
         // La visita (y su aplicación y aprobación) es de UNA persona: el primer vendedor anotado.
         // El segundo solo comparte el carro vendido (medio cada uno). Así todo suma y nada sale en medios.
-        closers.forEach((c,i)=>{ eP(c).recs.push(i===0?rec:{...rec,_apoyo:true}); });
+        // Si la visita viene de una cita del calendario, el dueño es quien AGENDÓ esa cita (dato del CRM).
+        let _due=0; if(closers.length>1 && v.appt_info){ const m=/agendó (.+)$/.exec(String(v.appt_info)); if(m){ const i=closers.indexOf(canonName(m[1].trim())); if(i>=0) _due=i; } }
+        closers.forEach((c,i)=>{ eP(c).recs.push(i===_due?rec:{...rec,_apoyo:true}); });
         // La cita de Call Center también cuenta (crédito completo) para el setter que la agendó
         if(v.scheduled_by==='Call Center'){ const st=canonName(clean(v.setter)); if(st&&!closers.includes(st)) eP(st).recs.push({...rec,_w:1}); }
       }));
