@@ -507,7 +507,7 @@
     function stepDay(delta){const d=new Date(dayAnchor()+'T00:00:00');d.setDate(d.getDate()+delta);const nd=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;if(nd>todayKey())return;setPeriod('range:'+nd+':'+nd);}
     function renderPeriodBar(){
       const bar=document.getElementById('period-bar');if(!bar)return;
-      const quick=[{p:'last:1',lbl:'Hoy'},{p:'last:3',lbl:'3 días'},{p:'last:7',lbl:'7 días'},{p:'mtd',lbl:'Este mes'},{p:quincena1Key(),lbl:'Q1'},{p:quincena2Key(),lbl:'Q2'},{p:prevMonthKey(),lbl:'Mes pasado'}];
+      const quick=[{p:'last:1',lbl:'Hoy'},{p:'last:3',lbl:'3 días'},{p:'last:7',lbl:'7 días'},{p:'mtd',lbl:'Este mes'},{p:quincena1Key(),lbl:'1.ª quincena'},{p:quincena2Key(),lbl:'2.ª quincena'},{p:prevMonthKey(),lbl:'Mes pasado'}];
       const chips=quick.map(q=>`<button class="pb-chip ${filterPeriod===q.p?'active':''}" onclick="setPeriod('${q.p}')">${q.lbl}</button>`).join('');
       const isRange=filterPeriod.startsWith('range:');const rp=isRange?filterPeriod.split(':'):['','',''];
       const anchor=dayAnchor();const onDay=isRange&&rp[1]===rp[2];const atToday=anchor>=todayKey();
@@ -526,6 +526,7 @@
           <input type="date" id="pb-to" value="${rp[2]||''}">
           <button class="pb-go" onclick="applyRange()">Ver</button>
         </div>
+        ${me.role==='manager'?`<span class="filter-label" style="margin-left:6px;">Tienda</span><div class="pb-quick">${[['all','Ambas'],['Orlando','Orlando'],['Kissimmee','Kissimmee']].map(([v,l])=>`<button class="pb-chip ${filterLoc===v?'active':''}" onclick="setLoc('${v}')">${l}</button>`).join('')}</div>`:''}
         <span class="pb-now">📅 ${periodLabel()}</span>`;
     }
     function applyRange(){
@@ -1197,6 +1198,10 @@
     }
     function renderSidebar(){
       const isMgr=me.role==='manager';
+      // Manager: una sola pantalla (Producción). Sin menú lateral: el período y la tienda van arriba.
+      { const sb=document.getElementById('sidebar'), hb=document.getElementById('hamburger');
+        if(sb) sb.style.display=isMgr?'none':''; if(hb) hb.style.display=isMgr?'none':'';
+        if(isMgr){ if(sb) sb.innerHTML=''; return; } }
       let nav;
       if(isMgr){
         // Una sola pantalla con números de una sola fuente. Análisis, Efectividad, Setters, Closers y
