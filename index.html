@@ -1574,7 +1574,7 @@
       };
       // Proyección de cierre de mes: ventas activas ÷ días trabajados × días de trabajo del mes.
       const DL = diasLaborablesMes();
-      const NCOL = DL ? 15 : 14;
+      const NCOL = DL ? 14 : 13;
       /* La proyección de cada persona se calcula SOLO con lo que ella generó: el closer con sus
          visitas propias (no las que le pasó el Call Center ni los walk-in); el Call Center con las
          visitas de sus citas. Si no, se proyecta a alguien con ventas que no produjo. */
@@ -1590,7 +1590,7 @@
         const r=Math.round((st.showed||0)/d*100);
         return `<div style="font-size:11px;font-weight:700;line-height:1.2;color:${showColor(r,dark)};">${r}% llegó <span style="font-weight:500;opacity:.75;">· ${fmtW(st.showed||0)} de ${fmtW(d)}</span></div>`; };
       const showTitle = st => st ? `De sus ${fmtW(st.showed+st.noshow)} citas cuyo día ya pasó, ${fmtW(st.showed)} llegaron según el calendario${st.sinMarcar?` · ${st.sinMarcar} sin marcar`:''}` : 'citas agendadas por la persona';
-      const citaTd = (n,st,num,extra) => `<td style="text-align:right;font-size:${num||15}px;${extra||''}" title="${showTitle(st)}">${n||(st?'0':'—')}${showSub(st)}</td>`;
+      const citaTd = (n,st,num,extra) => `<td style="text-align:right;font-size:${num||15}px;${extra||''}" title="${showTitle(st)}">${n||'<span style="color:var(--gray-400);">0</span>'}${showSub(st)}</td>`;
       const matchTeam=p=> teamF==='all' ? true : teamF==='none' ? !p.team : p.team===teamF;
       const people=Object.values(P).filter(p=>(p.recs.length>0||p.calls>0||p.citas>0||p.apps>0)&&matchTeam(p))
         .sort((a,b)=>{
@@ -1632,15 +1632,15 @@
         const kV=prodCell(recs,null).k, kAp=prodCell(recs,v=>v.applied===true).k, kApr=prodCell(recs,v=>v.result==='approved').k, kVe=prodCell(recs,v=>v.sale===true).k;
         const a=prodAgg(recs);
         const sub=(p,col,tt)=>p?`<div style="font-size:11px;color:${col||'var(--gray-700)'};font-weight:${col?700:600};line-height:1.2;"${tt?` title="${tt}"`:''}>${p}</div>`:'';
-        const cell=(n,key,pct,extra,col,tt)=>`<td style="text-align:center;${extra||''}" ${n?`class="clickable-row" onclick="event.stopPropagation();prodShow('${key}','${dim}')"${tt?'':' title="ver"'}`:''}><span style="font-size:${num}px;font-weight:700;">${n?fmtW(n):'—'}</span>${n?sub(pct,col,tt):''}</td>`;
-        const cancelCell=`<td style="text-align:center;font-size:${num}px;color:${a.cancel?'var(--red)':'var(--gray-300)'};" title="ventas que luego se cancelaron">${a.cancel?fmtW(a.cancel):'—'}</td>`;
-        return `${cell(a.visitas,kV,'')}${cell(a.aplico,kAp,pctTxt(a.aplico,a.visitas),'',semColor(a.aplico,a.visitas,REF.aplico),semTitle(a.aplico,a.visitas,REF.aplico,'Aplicaron de las visitas'))}<td style="text-align:center;font-size:${num}px;color:${a.neg?'var(--red)':'var(--gray-300)'};">${a.neg?fmtW(a.neg):'—'}</td>${cell(a.aprob,kApr,pctTxt(a.aprob,a.aplico),'',semColor(a.aprob,a.aplico,REF.aprob),semTitle(a.aprob,a.aplico,REF.aprob,'Aprobados de los que aplicaron'))}${cell(a.vend,kVe,pctTxt(a.vend,a.aprob),'font-weight:700;',semColor(a.vend,a.aprob,REF.vend),semTitle(a.vend,a.aprob,REF.vend,'Vendidos de los aprobados'))}${cancelCell}${DL?(conProy?proyTd((x=>x.vend-x.cancel)(prodAgg(propias||recs)),num):'<td style="border-left:1px solid var(--gray-200);"></td>'):''}<td style="text-align:center;font-weight:700;font-size:${num}px;color:${a.visitas?(semColor(a.vend-a.cancel,a.visitas,REF.ratio)||'var(--gray-900)'):'var(--gray-300)'};${DL?'':'border-left:1px solid var(--gray-200);'}" title="${a.visitas?semTitle(a.vend-a.cancel,a.visitas,REF.ratio,'Ventas activas de las visitas'):''}">${a.visitas?pctTxt(a.vend-a.cancel,a.visitas):'—'}</td>`;
+        const cell=(n,key,pct,extra,col,tt)=>`<td style="text-align:center;${extra||''}" ${n?`class="clickable-row" onclick="event.stopPropagation();prodShow('${key}','${dim}')"${tt?'':' title="ver"'}`:''}><span style="font-size:${num}px;font-weight:700;${n?'':'color:var(--gray-400);'}">${n?fmtW(n):'0'}</span>${n?sub(pct,col,tt):''}</td>`;
+        const cancelCell=`<td style="text-align:center;font-size:${num}px;color:${a.cancel?'var(--red)':'var(--gray-300)'};" title="ventas que luego se cancelaron">${a.cancel?fmtW(a.cancel):'0'}</td>`;
+        return `${cell(a.visitas,kV,'')}${cell(a.aplico,kAp,pctTxt(a.aplico,a.visitas),'',semColor(a.aplico,a.visitas,REF.aplico),semTitle(a.aplico,a.visitas,REF.aplico,'Aplicaron de las visitas'))}${cell(a.aprob,kApr,pctTxt(a.aprob,a.aplico),'',semColor(a.aprob,a.aplico,REF.aprob),semTitle(a.aprob,a.aplico,REF.aprob,'Aprobados de los que aplicaron'))}${cell(a.vend,kVe,pctTxt(a.vend,a.aprob),'font-weight:700;',semColor(a.vend,a.aprob,REF.vend),semTitle(a.vend,a.aprob,REF.vend,'Vendidos de los aprobados'))}${cancelCell}${DL?(conProy?proyTd((x=>x.vend-x.cancel)(prodAgg(propias||recs)),num):'<td style="border-left:1px solid var(--gray-200);"></td>'):''}<td style="text-align:center;font-weight:700;font-size:${num}px;color:${a.visitas?(semColor(a.vend-a.cancel,a.visitas,REF.ratio)||'var(--gray-900)'):'var(--gray-300)'};${DL?'':'border-left:1px solid var(--gray-200);'}" title="${a.visitas?semTitle(a.vend-a.cancel,a.visitas,REF.ratio,'Ventas activas de las visitas'):''}">${a.visitas?pctTxt(a.vend-a.cancel,a.visitas):'—'}</td>`;
       };
-      const dcell=(v,cls,num)=>`<td style="text-align:right;font-size:${num||15}px;${cls||''}">${v||'—'}</td>`;
+      const dcell=(v,cls,num)=>`<td style="text-align:right;font-size:${num||15}px;${cls||''}">${v||'<span style="color:var(--gray-400);">0</span>'}</td>`;
       // Número con una barrita debajo: de un vistazo se ve quién trabajó más el teléfono.
       const MX={calls:1,contacts:1,minutes:1,sms:1};
       people.forEach(p=>Object.keys(MX).forEach(k=>{ if((p[k]||0)>MX[k]) MX[k]=p[k]; }));
-      const bcell=(raw,k)=>`<td style="text-align:right;font-size:15px;">${raw?Math.round(raw).toLocaleString('en-US'):'—'}${raw?`<div class="pbar" style="width:${Math.max(6,Math.round(raw/MX[k]*100))}%;"></div>`:''}</td>`;
+      const bcell=(raw,k)=>`<td style="text-align:right;font-size:15px;">${raw?Math.round(raw).toLocaleString('en-US'):'<span style="color:var(--gray-400);">0</span>'}${raw?`<div class="pbar" style="width:${Math.max(6,Math.round(raw/MX[k]*100))}%;"></div>`:''}</td>`;
       const rows=people.map(p=>{
         const open=window._prodOpen.has(p.key);
         const byO={}; ORIGINS.forEach(o=>byO[o]=p.recs.filter(v=>prodOrigin(v)===o));
@@ -1697,30 +1697,29 @@
         const active=v.sale===true&&v.cancelled!==true;
         if(v.sale===true){ga.vend++; if(v.cancelled===true)ga.cancel++;}
         const o=byOri[prodOrigin(v)]||byOri.Otro; o.vis++; if(active)o.vend++; }));
-      const num0=n=>n?n.toLocaleString('en-US'):'—';
+      const num0=n=>n?n.toLocaleString('en-US'):'0';
       const _keys=new Set(people.map(p=>p.key));
       const _go=citaShow(x=>locCita(x)&&(teamF==='all'||_keys.has(x.ln)));
       const gShow={showed:_go.showed,noshow:_go.vencidas-_go.showed,sinMarcar:_go.sin_marcar};
       // Cita → visita del equipo: visitas que nacieron de una cita (todo menos walk-in) ÷ citas agendadas.
       const visDeCita = ga_ => ga_.visitas - byOri['Walk-in'].vis;
-      const fc=(n,pct)=>`<td style="text-align:center;color:#fff;"><span style="font-size:16px;font-weight:800;">${n?fmtW(n):'—'}</span>${pct?`<div style="font-size:11px;color:#cbd5e1;font-weight:600;">${pct}</div>`:''}</td>`;
+      const fc=(n,pct)=>`<td style="text-align:center;color:#fff;"><span style="font-size:16px;font-weight:800;">${n?fmtW(n):'0'}</span>${pct?`<div style="font-size:11px;color:#cbd5e1;font-weight:600;">${pct}</div>`:''}</td>`;
       const tName={all:'Todos',cc:'Call Center',orlando:'Closers Orlando',kissimmee:'Closers Kissimmee',none:'Sin equipo'}[teamF]||'Todos';
       const activeTot=ga.vend-ga.cancel;
       const oriChip=(lbl,o)=>o.vis?`<span style="display:inline-block;margin-right:16px;white-space:nowrap;"><b style="color:#fff;">${lbl}</b> <span style="color:#fff;font-weight:800;">${o.vend}</span><span style="color:#9ca3af;"> vend · ${o.vis} vis</span></span>`:'';
       const footer=`<tr style="background:var(--gray-800);border-top:3px solid var(--gray-900);">
         <td style="font-weight:800;color:#fff;white-space:nowrap;">Σ TOTAL EQUIPO<div style="font-size:10px;color:#cbd5e1;font-weight:400;">${people.length} personas · ${tName} · cada venta 1 vez</div></td>
         <td style="text-align:right;color:#fff;font-size:16px;font-weight:800;">${num0(gt.calls)}</td>
-        <td style="text-align:right;color:#fff;font-size:16px;font-weight:800;">${gt.contacts||'—'}</td>
+        <td style="text-align:right;color:#fff;font-size:16px;font-weight:800;">${gt.contacts||'0'}</td>
         <td style="text-align:right;color:#fff;font-size:16px;font-weight:800;">${num0(gt.minutes)}</td>
         <td style="text-align:right;color:#fff;font-size:16px;font-weight:800;">${num0(gt.sms)}</td>
-        <td style="text-align:right;color:#fff;font-size:16px;font-weight:800;">${gt.apps||'—'}</td>
-        <td style="text-align:right;color:#fff;font-size:16px;font-weight:800;" title="${showTitle(gShow)}">${gt.citas||'—'}${showSub(gShow,true)}</td>
+        <td style="text-align:right;color:#fff;font-size:16px;font-weight:800;">${gt.apps||'0'}</td>
+        <td style="text-align:right;color:#fff;font-size:16px;font-weight:800;" title="${showTitle(gShow)}">${gt.citas||'0'}${showSub(gShow,true)}</td>
         ${fc(ga.visitas)}
         ${fc(ga.aplico, ga.visitas?pctTxt(ga.aplico,ga.visitas):'')}
-        <td style="text-align:center;color:#fca5a5;font-size:16px;font-weight:800;">${ga.neg?fmtW(ga.neg):'—'}</td>
         ${fc(ga.aprob, ga.aplico?pctTxt(ga.aprob,ga.aplico):'')}
         ${fc(ga.vend, ga.aprob?pctTxt(ga.vend,ga.aprob):'')}
-        <td style="text-align:center;color:#fca5a5;font-size:16px;font-weight:800;">${ga.cancel?fmtW(ga.cancel):'—'}</td>
+        <td style="text-align:center;color:#fca5a5;font-size:16px;font-weight:800;">${ga.cancel?fmtW(ga.cancel):'0'}</td>
         ${proyTd(activeTot,16,true).replace('de producción propia','activas del equipo').replace(' propias (',' (')}
         <td style="text-align:center;color:#fff;font-size:16px;font-weight:800;${DL?'':'border-left:1px solid var(--gray-600);'}" title="ventas activas ÷ visitas">${ga.visitas?pctTxt(activeTot,ga.visitas):'—'}</td>
       </tr>
@@ -1785,10 +1784,10 @@
         <div class="prod-cards">${cards}</div>
         <div class="section-card prod-card" style="padding:0;overflow:hidden;margin-top:12px;">
           <div class="table-wrap"><table class="prod-table"><thead>
-          <tr class="grp"><th></th><th class="g" colspan="5">Trabajo del período</th><th class="g" colspan="7">De la cita a la venta</th><th class="g" colspan="${DL?2:1}">Resultado</th></tr>
+          <tr class="grp"><th></th><th class="g" colspan="5">Trabajo del período</th><th class="g" colspan="6">De la cita a la venta</th><th class="g" colspan="${DL?2:1}">Resultado</th></tr>
           <tr class="cols">
             ${cabecera('nombre','Vendedor','left')}${cabecera('calls','Llamadas','right')}${cabecera('contacts','Contactos','right')}${cabecera('minutes','Minutos','right')}${cabecera('sms','SMS','right')}${cabecera('apps','Aplicaciones','right')}${cabecera('citas','Citas','right')}
-            ${cabecera('vis','Visitas','center')}${cabecera('aplico','Aplicó','center')}${cabecera('neg','Negó','center')}${cabecera('aprob','Aprobó','center')}${cabecera('vend','Vendió','center')}${cabecera('cancel','Canceló','center')}${DL?cabecera('proy','Proyección propia','center','border-left:1px solid var(--gray-200);'):''}${cabecera('ratio','Visita → venta','center',DL?'':'border-left:1px solid var(--gray-200);')}
+            ${cabecera('vis','Visitas','center')}${cabecera('aplico','Aplicó','center')}${cabecera('aprob','Aprobó','center')}${cabecera('vend','Vendió','center')}${cabecera('cancel','Canceló','center')}${DL?cabecera('proy','Proyección propia','center','border-left:1px solid var(--gray-200);'):''}${cabecera('ratio','Visita → venta','center',DL?'':'border-left:1px solid var(--gray-200);')}
           </tr></thead><tbody>${rows?rows+footer:'<tr><td colspan="${NCOL}" class="empty">Sin producción en este día</td></tr>'}</tbody></table></div>
         </div>`;
       try{ const tb=document.querySelector('.topbar'); if(tb) document.documentElement.style.setProperty('--prod-top', tb.offsetHeight+'px'); }catch(e){}
