@@ -1453,8 +1453,11 @@
       return m;
     }
 
-    function prodAgg(recs){ const a={visitas:0,aplico:0,noap:0,aprob:0,neg:0,vend:0,cancel:0,monto:0};
-      recs.forEach(v=>{ const w=v._w||1; a.visitas+=w; if(v.applied===true)a.aplico+=w; else a.noap+=w; if(v.result==='approved')a.aprob+=w; if(v.result==='denied')a.neg+=w; if(v.sale===true){a.vend+=w;a.monto+=(v.net_profit||0)*w;if(v.cancelled===true)a.cancel+=w;} }); return a; }
+    /* Visitas, aplicaciones y aprobados son PERSONAS: siempre enteros, y cuentan completos para
+       cada vendedor que participó (no se le quita media visita a quien la generó porque otro la
+       atendió con él). Solo el carro vendido se reparte: en pareja, medio carro para cada uno. */
+    function prodAgg(recs){ const a={visitas:0,aplico:0,noap:0,aprob:0,neg:0,vend:0,cancel:0,monto:0,pareja:0};
+      recs.forEach(v=>{ const w=v._w||1; a.visitas++; if(v.applied===true)a.aplico++; else a.noap++; if(v.result==='approved')a.aprob++; if(v.result==='denied')a.neg++; if(v.sale===true){a.vend+=w;a.monto+=(v.net_profit||0)*w;if(w<1)a.pareja++;if(v.cancelled===true)a.cancel+=w;} }); return a; }
     // Formatea números con peso: entero si es entero, si no un decimal (ej. 7.5)
     function fmtW(n){ return Number.isInteger(n)?n:(Math.round(n*10)/10).toFixed(1); }
     // Modal de detalle: lista los registros detrás de un número (ventas, visitas, etc.)
@@ -1638,7 +1641,7 @@
         const sub=(p,col,tt)=>p?`<div style="font-size:11px;color:${col||'var(--gray-700)'};font-weight:${col?700:600};line-height:1.2;"${tt?` title="${tt}"`:''}>${p}</div>`:'';
         const cell=(n,key,pct,extra,col,tt)=>`<td style="text-align:center;${extra||''}" ${n?`class="clickable-row" onclick="event.stopPropagation();prodShow('${key}','${dim}')"${tt?'':' title="ver"'}`:''}><span style="font-size:${num}px;font-weight:700;${n?'':'color:var(--gray-400);'}">${n?fmtW(n):'0'}</span>${n?sub(pct,col,tt):''}</td>`;
         const cancelCell=`<td style="text-align:center;font-size:${num}px;color:${a.cancel?'var(--red)':'var(--gray-300)'};" title="ventas que luego se cancelaron">${a.cancel?fmtW(a.cancel):'0'}</td>`;
-        return `${cell(a.visitas,kV,'')}${cell(a.aplico,kAp,pctTxt(a.aplico,a.visitas),'',semColor(a.aplico,a.visitas,REF.aplico),semTitle(a.aplico,a.visitas,REF.aplico,'Aplicaron de las visitas'))}${cell(a.aprob,kApr,pctTxt(a.aprob,a.aplico),'',semColor(a.aprob,a.aplico,REF.aprob),semTitle(a.aprob,a.aplico,REF.aprob,'Aprobados de los que aplicaron'))}${cell(a.vend,kVe,pctTxt(a.vend,a.aprob),'font-weight:700;',semColor(a.vend,a.aprob,REF.vend),semTitle(a.vend,a.aprob,REF.vend,'Vendidos de los aprobados'))}${cancelCell}${DL?(conProy?proyTd((x=>x.vend-x.cancel)(prodAgg(propias||recs)),num)+proyTotTd(a.vend-a.cancel,num):'<td style="border-left:1px solid var(--gray-200);"></td><td></td>'):''}<td style="text-align:center;font-weight:700;font-size:${num}px;color:${a.visitas?(semColor(a.vend-a.cancel,a.visitas,REF.ratio)||'var(--gray-900)'):'var(--gray-300)'};${DL?'':'border-left:1px solid var(--gray-200);'}" title="${a.visitas?semTitle(a.vend-a.cancel,a.visitas,REF.ratio,'Ventas activas de las visitas'):''}">${a.visitas?pctTxt(a.vend-a.cancel,a.visitas):'—'}</td>`;
+        return `${cell(a.visitas,kV,'')}${cell(a.aplico,kAp,pctTxt(a.aplico,a.visitas),'',semColor(a.aplico,a.visitas,REF.aplico),semTitle(a.aplico,a.visitas,REF.aplico,'Aplicaron de las visitas'))}${cell(a.aprob,kApr,pctTxt(a.aprob,a.aplico),'',semColor(a.aprob,a.aplico,REF.aprob),semTitle(a.aprob,a.aplico,REF.aprob,'Aprobados de los que aplicaron'))}${cell(a.vend,kVe,a.pareja?`${a.pareja} en pareja`:pctTxt(a.vend,a.aprob),'font-weight:700;',a.pareja?'#6366f1':semColor(a.vend,a.aprob,REF.vend),a.pareja?`${fmtW(a.vend)} carros: ${a.pareja} ${a.pareja===1?'venta compartida':'ventas compartidas'} con otro vendedor (medio carro cada uno)`:semTitle(a.vend,a.aprob,REF.vend,'Vendidos de los aprobados'))}${cancelCell}${DL?(conProy?proyTd((x=>x.vend-x.cancel)(prodAgg(propias||recs)),num)+proyTotTd(a.vend-a.cancel,num):'<td style="border-left:1px solid var(--gray-200);"></td><td></td>'):''}<td style="text-align:center;font-weight:700;font-size:${num}px;color:${a.visitas?(semColor(a.vend-a.cancel,a.visitas,REF.ratio)||'var(--gray-900)'):'var(--gray-300)'};${DL?'':'border-left:1px solid var(--gray-200);'}" title="${a.visitas?semTitle(a.vend-a.cancel,a.visitas,REF.ratio,'Ventas activas de las visitas'):''}">${a.visitas?pctTxt(a.vend-a.cancel,a.visitas):'—'}</td>`;
       };
       const dcell=(v,cls,num)=>`<td style="text-align:right;font-size:${num||15}px;${cls||''}">${v||'<span style="color:var(--gray-400);">0</span>'}</td>`;
       // Número con una barrita debajo: de un vistazo se ve quién trabajó más el teléfono.
@@ -1700,12 +1703,13 @@
          vendedores de tienda se suma la parte de cada uno (media venta si fue en pareja con alguien
          de la otra tienda): así Orlando + Kissimmee da el total y no se cuenta una venta dos veces. */
       const _porParte = teamF==='orlando' || teamF==='kissimmee';
-      people.forEach(p=>p.recs.forEach(v=>{ let w=1;
-        if(_porParte) w=v._w||1; else { if(_seenV.has(v._vid))return; _seenV.add(v._vid); }
-        ga.visitas+=w; if(v.applied===true)ga.aplico+=w; if(v.result==='denied')ga.neg+=w; if(v.result==='approved')ga.aprob+=w;
+      people.forEach(p=>p.recs.forEach(v=>{ const nueva=!_seenV.has(v._vid); _seenV.add(v._vid);
+        const w = _porParte ? (v._w||1) : (nueva?1:0);          // el carro: por parte o una sola vez
+        const o=byOri[prodOrigin(v)]||byOri.Otro;
+        if(nueva){ ga.visitas++; if(v.applied===true)ga.aplico++; if(v.result==='denied')ga.neg++; if(v.result==='approved')ga.aprob++; o.vis++; }
         const active=v.sale===true&&v.cancelled!==true;
         if(v.sale===true){ga.vend+=w; if(v.cancelled===true)ga.cancel+=w;}
-        const o=byOri[prodOrigin(v)]||byOri.Otro; o.vis+=w; if(active)o.vend+=w; }));
+        if(active)o.vend+=w; }));
       const num0=n=>n?n.toLocaleString('en-US'):'0';
       const _keys=new Set(people.map(p=>p.key));
       const _go=citaShow(x=>locCita(x)&&(teamF==='all'||_keys.has(x.ln)));
