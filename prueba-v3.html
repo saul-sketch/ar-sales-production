@@ -126,7 +126,6 @@
     .prod-table thead tr.grp th.g + th.g{border-left:8px solid #fff;}
     .prod-table tr.prod-det{animation:prodIn .22s ease;}
     @keyframes prodIn{from{opacity:0;transform:translateY(-4px);}to{opacity:1;transform:none;}}
-    .pav{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;font-size:11px;font-weight:800;letter-spacing:.02em;flex:0 0 30px;}
     .pbar{height:3px;border-radius:2px;background:#c7d2fe;margin:3px 0 0 auto;}
     .prod-cards{display:none;}
     @media(min-width:1720px){
@@ -1609,9 +1608,6 @@
       const MX={calls:1,contacts:1,minutes:1,sms:1};
       people.forEach(p=>Object.keys(MX).forEach(k=>{ if((p[k]||0)>MX[k]) MX[k]=p[k]; }));
       const bcell=(raw,k)=>`<td style="text-align:right;font-size:15px;">${raw?Math.round(raw).toLocaleString('en-US'):'—'}${raw?`<div class="pbar" style="width:${Math.max(6,Math.round(raw/MX[k]*100))}%;"></div>`:''}</td>`;
-      const AVC={cc:['#e0f2fe','#0369a1'],orlando:['#e0e7ff','#3730a3'],kissimmee:['#ccfbf1','#0f766e']};
-      const avatar=p=>{ const c=AVC[p.team]||['var(--gray-200)','var(--gray-600)']; const w=p.name===SIN_CERRADOR?['?']:p.name.trim().split(/\s+/);
-        return `<span class="pav" style="background:${c[0]};color:${c[1]};">${escapeHtml(((w[0]||'')[0]||'')+((w[1]||'')[0]||'')).toUpperCase()}</span>`; };
       const rows=people.map(p=>{
         const open=window._prodOpen.has(p.key);
         const byO={}; ORIGINS.forEach(o=>byO[o]=p.recs.filter(v=>prodOrigin(v)===o));
@@ -1623,7 +1619,7 @@
         const mainLbl = (open && !isCC) ? 'Propio' : 'TOTAL';
         const fuera = yaNoEsta(p);
         const summary=`<tr class="clickable-row" onclick="toggleProd('${p.key}')" style="border-top:1px solid var(--gray-200);${open?'background:var(--gray-100);':fuera?'background:var(--gray-50);':''}${fuera&&!open?'opacity:.62;':''}">
-          <td style="white-space:nowrap;"><div style="display:flex;align-items:center;gap:9px;">${avatar(p)}<div><div style="font-weight:700;">${escapeHtml(p.name)}${fuera?'<span style="font-size:9px;font-weight:600;color:var(--gray-400);border:1px solid var(--gray-300);border-radius:100px;padding:1px 6px;margin-left:6px;vertical-align:middle;" title="Ya no tiene usuario activo en el CRM">inactivo</span>':''} <span style="color:var(--gray-400);font-size:13px;">${open?'▾':'▸'}</span></div><div style="font-size:11px;color:var(--gray-400);font-weight:400;">${efTeamLabel(p.team)} · ${mainLbl}</div></div></div></td>
+          <td style="white-space:nowrap;"><div style="display:flex;align-items:center;gap:9px;"><div><div style="font-weight:700;">${escapeHtml(p.name)}${fuera?'<span style="font-size:9px;font-weight:600;color:var(--gray-400);border:1px solid var(--gray-300);border-radius:100px;padding:1px 6px;margin-left:6px;vertical-align:middle;" title="Ya no tiene usuario activo en el CRM">inactivo</span>':''} <span style="color:var(--gray-400);font-size:13px;">${open?'▾':'▸'}</span></div><div style="font-size:11px;color:var(--gray-400);font-weight:400;">${efTeamLabel(p.team)} · ${mainLbl}</div></div></div></td>
           ${bcell(p.calls,'calls')}${bcell(p.contacts,'contacts')}${bcell(p.minutes,'minutes')}${bcell(p.sms,'sms')}${dcell(p.apps)}${citaTd(p.citas,showDe(p.key))}
           ${firstFunnel}
         </tr>`;
@@ -1646,10 +1642,10 @@
         } else if(open){
           detail=[['Call Center','Call Center'],['Walk-in','Walk-in'],['Otro','Otro']].map(([o,lbl])=>{const rs=byO[o]; if(!rs.length)return '';
             return `<tr class="prod-det" style="background:var(--gray-50);">
-              <td style="padding-left:49px;color:var(--gray-500);font-size:12px;">${lbl}</td><td></td><td></td><td></td><td></td><td></td><td></td>${cells(rs,p.name+' · '+o,0,13)}</tr>`;}).join('');
+              <td style="padding-left:26px;color:var(--gray-500);font-size:12px;">${lbl}</td><td></td><td></td><td></td><td></td><td></td><td></td>${cells(rs,p.name+' · '+o,0,13)}</tr>`;}).join('');
           // TOTAL al final = banda oscura, cierre de la suma (sin cita→vis)
           detail+=`<tr style="background:var(--gray-200);font-weight:800;border-top:2px solid var(--gray-300);">
-            <td style="padding-left:49px;color:var(--gray-900);font-size:13px;letter-spacing:.03em;">TOTAL</td>
+            <td style="padding-left:26px;color:var(--gray-900);font-size:13px;letter-spacing:.03em;">TOTAL</td>
             ${dcell(calls,'font-weight:800;',15)}${dcell(p.contacts,'font-weight:800;',15)}${dcell(mins,'font-weight:800;',15)}${dcell(sms,'font-weight:800;',15)}${dcell(p.apps,'font-weight:800;',15)}${citaTd(p.citas,showDe(p.key),15,'font-weight:800;')}
             ${cells(p.recs,p.name+' · Total',0,15,true)}</tr>`;
         }
@@ -1718,7 +1714,7 @@
         const [pa,ca]=pc(a.aplico,a.visitas,REF.aplico),[pb,cb]=pc(a.aprob,a.aplico,REF.aprob),[pv,cv]=pc(a.vend,a.aprob,REF.vend),[pr,cr]=pc(act,a.visitas,REF.ratio);
         const ori=open?`<div class="pc-ori">${ORIGINS.map(o=>{const x=prodAgg(p.recs.filter(v=>prodOrigin(v)===o)); return x.visitas?`<div><b>${o}</b>: ${fmtW(x.visitas)} visitas · ${fmtW(x.aprob)} aprobados · ${fmtW(x.vend-x.cancel)} ventas</div>`:'';}).join('')||'<div>Sin visitas en este período</div>'}</div>`:'';
         return `<div class="pcard" onclick="toggleProd('${p.key}')" style="${yaNoEsta(p)?'opacity:.62;':''}">
-          <div class="pc-head">${avatar(p)}<div style="flex:1;min-width:0;"><div style="font-weight:800;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(p.name)}</div><div style="font-size:12px;color:var(--gray-500);">${efTeamLabel(p.team)}</div></div>
+          <div class="pc-head"><div style="flex:1;min-width:0;"><div style="font-weight:800;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(p.name)}</div><div style="font-size:12px;color:var(--gray-500);">${efTeamLabel(p.team)}</div></div>
             <div style="text-align:right;"><div style="font-size:22px;font-weight:800;color:${act>0?'#059669':'var(--gray-300)'};line-height:1;">${act>0?fmtW(act):'0'}</div><div style="font-size:11px;color:var(--gray-500);font-weight:600;">ventas</div></div></div>
           <div class="pc-grid">
             ${stat('Llamadas',p.calls?p.calls.toLocaleString('en-US'):'—')}${stat('Minutos',p.minutes?Math.round(p.minutes).toLocaleString('en-US'):'—')}${stat('Citas',p.citas||'—',sr===null?'':sr+'% llegó',sr===null?null:showColor(sr))}${stat('Visitas',a.visitas?fmtW(a.visitas):'—')}
