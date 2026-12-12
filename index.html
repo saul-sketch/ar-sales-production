@@ -116,6 +116,10 @@
 
     /* Ranking table */
     .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;}
+    .prod-table td,.prod-table th{font-variant-numeric:tabular-nums;}
+    .prod-table tbody tr{transition:background .12s ease;}
+    .prod-table tbody tr.clickable-row:hover{background:#eef2ff !important;}
+    .prod-table td.clickable-row:hover span{text-decoration:underline;}
     table{width:100%;border-collapse:collapse;font-size:13px;}
     th{text-align:left;padding:9px 7px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;color:var(--gray-500);border-bottom:1px solid var(--gray-200);white-space:nowrap;cursor:pointer;user-select:none;}
     th:hover{color:var(--gray-800);}
@@ -166,7 +170,7 @@
     .hero-cta:hover{background:rgba(255,255,255,.22);}
 
     /* ===== Layout shell: sidebar + main ===== */
-    .shell{display:flex;min-height:calc(100vh - 59px);max-width:1340px;margin:0 auto;}
+    .shell{display:flex;min-height:calc(100vh - 59px);max-width:1560px;margin:0 auto;}
     .sidebar{width:236px;flex-shrink:0;background:white;border-right:1px solid var(--gray-200);padding:18px 12px 40px;overflow-y:auto;}
     .main-content{flex:1;min-width:0;padding:20px 18px 56px;}
     .hamburger{display:none;background:var(--gray-100);border:none;border-radius:9px;width:38px;height:38px;align-items:center;justify-content:center;font-size:17px;cursor:pointer;color:var(--gray-700);}
@@ -1504,8 +1508,26 @@
         aprob:   p => prodAgg(p.recs).aprob,
         vend:    p => prodAgg(p.recs).vend,
         cancel:  p => prodAgg(p.recs).cancel,
-        ratio:   p => { const a=prodAgg(p.recs); return a.visitas ? (a.vend-a.cancel)/a.visitas : -1; }
+        ratio:   p => { const a=prodAgg(p.recs); return a.visitas ? (a.vend-a.cancel)/a.visitas : -1; },
+        proy:    p => { const a=prodAgg(p.recs); return a.vend-a.cancel; }
       };
+      // Proyección de cierre de mes: ventas activas ÷ días trabajados × días de trabajo del mes.
+      const DL = diasLaborablesMes();
+      const NCOL = DL ? 15 : 14;
+      const proyNum = act => Math.round(act/DL.elapsed*DL.total*10)/10;
+      const proyTd = (act,num,dark) => !DL ? '' :
+        `<td style="text-align:center;font-size:${num||15}px;font-weight:800;color:${act>0?(dark?'#fbbf24':'#b45309'):(dark?'#6b7280':'var(--gray-300)')};" title="${act>0?`${fmtW(act)} ventas activas en ${DL.elapsed} días trabajados → a este ritmo cierra el mes con ${fmtW(proyNum(act))} (${DL.total} días de trabajo, lunes a sábado)`:'sin ventas todavía'}">${act>0?fmtW(proyNum(act)):'—'}</td>`;
+      // Show rate real del calendario: de las citas que agendó la persona y ya tienen
+      // resultado, cuántas llegaron. Mismo cálculo que la pestaña Análisis.
+      const showDe = key => { const o=(window._outcomeByPerson||{})[key]; if(!o) return null;
+        const st = filterLoc==='all' ? o.tot : ((o.loc||{})[String(filterLoc).toLowerCase()]||null); return st||null; };
+      const showColor = (r,dark) => r>=60?(dark?'#34d399':'#059669'):r>=45?(dark?'#fbbf24':'#b45309'):(dark?'#fca5a5':'#dc2626');
+      const showSub = (st,dark) => { if(!st) return ''; const d=(st.showed||0)+(st.noshow||0); if(!d) return '';
+        const r=Math.round((st.showed||0)/d*100);
+        return `<div style="font-size:11px;font-weight:700;line-height:1.2;color:${showColor(r,dark)};">${r}% llegó <span style="font-weight:500;opacity:.75;">· ${st.showed||0} de ${d}</span></div>`; };
+      const showTitle = st => { if(!st) return 'citas agendadas por la persona'; const sin=(st.pending_stale||0), fut=(st.pending_future||0);
+        return `Show rate: ${st.showed||0} llegaron · ${st.noshow||0} no llegaron${st.cancelled?` · ${st.cancelled} canceladas`:''}${fut?` · ${fut} todavía por venir`:''}${sin?` · ${sin} sin marcar en el CRM`:''}`; };
+      const citaTd = (n,st,num,extra) => `<td style="text-align:right;font-size:${num||15}px;${extra||''}" title="${showTitle(st)}">${n||'—'}${n?showSub(st):''}</td>`;
       const matchTeam=p=> teamF==='all' ? true : teamF==='none' ? !p.team : p.team===teamF;
       const people=Object.values(P).filter(p=>(p.recs.length>0||p.calls>0||p.citas>0||p.apps>0)&&matchTeam(p))
         .sort((a,b)=>{
@@ -1533,14 +1555,14 @@
       const ORIGINS=['Propio','Call Center','Walk-in','Otro'];
       const pctTxt=(n,d)=>d>0?Math.round(n/d*100)+'%':'';
       // Fila de números drilleable + % de conversión de etapa bajo cada número
-      const cells=(recs,dim,citas,num)=>{
+      const cells=(recs,dim,citas,num,conProy)=>{
         num=num||15;
         const kV=prodCell(recs,null).k, kAp=prodCell(recs,v=>v.applied===true).k, kApr=prodCell(recs,v=>v.result==='approved').k, kVe=prodCell(recs,v=>v.sale===true).k;
         const a=prodAgg(recs);
         const sub=p=>p?`<div style="font-size:11px;color:var(--gray-700);font-weight:600;line-height:1.2;">${p}</div>`:'';
         const cell=(n,key,pct,extra)=>`<td style="text-align:center;${extra||''}" ${n?`class="clickable-row" onclick="event.stopPropagation();prodShow('${key}','${dim}')" title="ver"`:''}><span style="font-size:${num}px;font-weight:700;">${n?fmtW(n):'—'}</span>${n?sub(pct):''}</td>`;
         const cancelCell=`<td style="text-align:center;font-size:${num}px;color:${a.cancel?'var(--red)':'var(--gray-300)'};" title="ventas que luego se cancelaron">${a.cancel?fmtW(a.cancel):'—'}</td>`;
-        return `${cell(a.visitas,kV,citas>0&&a.visitas<=citas?pctTxt(a.visitas,citas):'')}${cell(a.aplico,kAp,pctTxt(a.aplico,a.visitas))}<td style="text-align:center;font-size:${num}px;color:${a.neg?'var(--red)':'var(--gray-300)'};">${a.neg?fmtW(a.neg):'—'}</td>${cell(a.aprob,kApr,pctTxt(a.aprob,a.aplico))}${cell(a.vend,kVe,pctTxt(a.vend,a.aprob),'font-weight:700;')}${cancelCell}<td style="text-align:center;font-weight:700;font-size:${num}px;color:${a.visitas?'var(--gray-900)':'var(--gray-300)'};border-left:1px solid var(--gray-200);" title="ventas activas (sin canceladas) ÷ visitas">${a.visitas?pctTxt(a.vend-a.cancel,a.visitas):'—'}</td>`;
+        return `${cell(a.visitas,kV,citas>0&&a.visitas<=citas?pctTxt(a.visitas,citas):'')}${cell(a.aplico,kAp,pctTxt(a.aplico,a.visitas))}<td style="text-align:center;font-size:${num}px;color:${a.neg?'var(--red)':'var(--gray-300)'};">${a.neg?fmtW(a.neg):'—'}</td>${cell(a.aprob,kApr,pctTxt(a.aprob,a.aplico))}${cell(a.vend,kVe,pctTxt(a.vend,a.aprob),'font-weight:700;')}${cancelCell}${DL?(conProy?proyTd(a.vend-a.cancel,num):'<td></td>'):''}<td style="text-align:center;font-weight:700;font-size:${num}px;color:${a.visitas?'var(--gray-900)':'var(--gray-300)'};border-left:1px solid var(--gray-200);" title="ventas activas (sin canceladas) ÷ visitas">${a.visitas?pctTxt(a.vend-a.cancel,a.visitas):'—'}</td>`;
       };
       const dcell=(v,cls,num)=>`<td style="text-align:right;font-size:${num||15}px;${cls||''}">${v||'—'}</td>`;
       const rows=people.map(p=>{
@@ -1550,12 +1572,12 @@
         // Línea principal: cerrada = TOTAL. Closers: al abrir pasa a Propio + CC/Walk-in + TOTAL.
         // Call Center (setters): siempre TOTAL arriba; al abrir se desglosa por CLOSER que atendió sus citas.
         const isCC = p.team==='cc';
-        const firstFunnel = (open && !isCC) ? cells(byO['Propio'],p.name+' · Propio',p.citas) : cells(p.recs,p.name+' · Total', isCC?p.citas:0);
+        const firstFunnel = (open && !isCC) ? cells(byO['Propio'],p.name+' · Propio',p.citas) : cells(p.recs,p.name+' · Total', isCC?p.citas:0, 15, true);
         const mainLbl = (open && !isCC) ? 'Propio' : 'TOTAL';
         const fuera = yaNoEsta(p);
         const summary=`<tr class="clickable-row" onclick="toggleProd('${p.key}')" style="border-top:1px solid var(--gray-200);${open?'background:var(--gray-100);':fuera?'background:var(--gray-50);':''}${fuera&&!open?'opacity:.62;':''}">
           <td style="font-weight:700;white-space:nowrap;"><span style="color:var(--gray-400);">${open?'▾':'▸'}</span> ${escapeHtml(p.name)}${fuera?'<span style="font-size:9px;font-weight:600;color:var(--gray-400);border:1px solid var(--gray-300);border-radius:100px;padding:1px 6px;margin-left:6px;vertical-align:middle;" title="Ya no tiene usuario activo en el CRM">inactivo</span>':''}<div style="font-size:10px;color:var(--gray-400);font-weight:400;margin-left:14px;">${efTeamLabel(p.team)} · ${mainLbl}</div></td>
-          ${dcell(calls)}${dcell(p.contacts)}${dcell(mins)}${dcell(sms)}${dcell(p.apps)}${dcell(p.citas)}
+          ${dcell(calls)}${dcell(p.contacts)}${dcell(mins)}${dcell(sms)}${dcell(p.apps)}${citaTd(p.citas,showDe(p.key))}
           ${firstFunnel}
         </tr>`;
         let detail='';
@@ -1568,21 +1590,21 @@
           Object.keys(byCloser).forEach(c=>{ const t=teamMap[c.toLowerCase()]; grp[t==='orlando'?'orlando':t==='kissimmee'?'kissimmee':'otro'].push(c); });
           const renderGrp=(label,arr)=>{ if(!arr.length)return '';
             arr.sort((a,b)=>prodAgg(byCloser[b]).vend-prodAgg(byCloser[a]).vend||prodAgg(byCloser[b]).visitas-prodAgg(byCloser[a]).visitas);
-            let out=`<tr style="background:var(--gray-50);"><td colspan="13" style="padding:7px 8px 4px 26px;font-size:10px;font-weight:800;color:var(--gray-500);letter-spacing:.05em;text-transform:uppercase;">${label}</td></tr>`;
-            out+=arr.map(c=>`<tr style="background:var(--gray-50);"><td style="padding-left:34px;color:var(--gray-700);font-size:12px;">${escapeHtml(c)}</td><td></td><td></td><td></td><td></td><td></td>${cells(byCloser[c],p.name+' · '+c,0,13)}</tr>`).join('');
+            let out=`<tr style="background:var(--gray-50);"><td colspan="${NCOL}" style="padding:7px 8px 4px 26px;font-size:10px;font-weight:800;color:var(--gray-500);letter-spacing:.05em;text-transform:uppercase;">${label}</td></tr>`;
+            out+=arr.map(c=>`<tr style="background:var(--gray-50);"><td style="padding-left:34px;color:var(--gray-700);font-size:12px;">${escapeHtml(c)}</td><td></td><td></td><td></td><td></td><td></td><td></td>${cells(byCloser[c],p.name+' · '+c,0,13)}</tr>`).join('');
             const subRecs=[]; arr.forEach(c=>subRecs.push(...byCloser[c]));
-            out+=`<tr style="background:var(--gray-200);font-weight:800;"><td style="padding-left:26px;color:var(--gray-900);font-size:12px;">Total ${label.replace('Closers de ','')}</td><td></td><td></td><td></td><td></td><td></td>${cells(subRecs,p.name+' · Total '+label,0,13)}</tr>`;
+            out+=`<tr style="background:var(--gray-200);font-weight:800;"><td style="padding-left:26px;color:var(--gray-900);font-size:12px;">Total ${label.replace('Closers de ','')}</td><td></td><td></td><td></td><td></td><td></td><td></td>${cells(subRecs,p.name+' · Total '+label,0,13)}</tr>`;
             return out; };
           detail = renderGrp('Closers de Orlando',grp.orlando)+renderGrp('Closers de Kissimmee',grp.kissimmee)+renderGrp('Otros',grp.otro);
         } else if(open){
           detail=[['Call Center','Call Center'],['Walk-in','Walk-in'],['Otro','Otro']].map(([o,lbl])=>{const rs=byO[o]; if(!rs.length)return '';
             return `<tr style="background:var(--gray-50);">
-              <td style="padding-left:26px;color:var(--gray-500);font-size:12px;">${lbl}</td><td></td><td></td><td></td><td></td><td></td>${cells(rs,p.name+' · '+o,0,13)}</tr>`;}).join('');
+              <td style="padding-left:26px;color:var(--gray-500);font-size:12px;">${lbl}</td><td></td><td></td><td></td><td></td><td></td><td></td>${cells(rs,p.name+' · '+o,0,13)}</tr>`;}).join('');
           // TOTAL al final = banda oscura, cierre de la suma (sin cita→vis)
           detail+=`<tr style="background:var(--gray-200);font-weight:800;border-top:2px solid var(--gray-300);">
             <td style="padding-left:26px;color:var(--gray-900);font-size:13px;letter-spacing:.03em;">TOTAL</td>
-            ${dcell(calls,'font-weight:800;',15)}${dcell(p.contacts,'font-weight:800;',15)}${dcell(mins,'font-weight:800;',15)}${dcell(sms,'font-weight:800;',15)}${dcell(p.citas,'font-weight:800;',15)}
-            ${cells(p.recs,p.name+' · Total',0,15)}</tr>`;
+            ${dcell(calls,'font-weight:800;',15)}${dcell(p.contacts,'font-weight:800;',15)}${dcell(mins,'font-weight:800;',15)}${dcell(sms,'font-weight:800;',15)}${dcell(p.apps,'font-weight:800;',15)}${citaTd(p.citas,showDe(p.key),15,'font-weight:800;')}
+            ${cells(p.recs,p.name+' · Total',0,15,true)}</tr>`;
         }
         return summary+detail;
       }).join('');
@@ -1600,6 +1622,10 @@
         if(v.sale===true){ga.vend++; if(v.cancelled===true)ga.cancel++;}
         const o=byOri[prodOrigin(v)]||byOri.Otro; o.vis++; if(active)o.vend++; }));
       const num0=n=>n?n.toLocaleString('en-US'):'—';
+      const gShow={showed:0,noshow:0,cancelled:0,pending_future:0,pending_stale:0};
+      people.forEach(p=>{ const st=showDe(p.key); if(st) Object.keys(gShow).forEach(k=>gShow[k]+=st[k]||0); });
+      // Cita → visita del equipo: visitas que nacieron de una cita (todo menos walk-in) ÷ citas agendadas.
+      const visDeCita = ga_ => ga_.visitas - byOri['Walk-in'].vis;
       const fc=(n,pct)=>`<td style="text-align:center;color:#fff;"><span style="font-size:16px;font-weight:800;">${n?fmtW(n):'—'}</span>${pct?`<div style="font-size:11px;color:#cbd5e1;font-weight:600;">${pct}</div>`:''}</td>`;
       const tName={all:'Todos',cc:'Call Center',orlando:'Closers Orlando',kissimmee:'Closers Kissimmee',none:'Sin equipo'}[teamF]||'Todos';
       const activeTot=ga.vend-ga.cancel;
@@ -1611,17 +1637,18 @@
         <td style="text-align:right;color:#fff;font-size:16px;font-weight:800;">${num0(gt.minutes)}</td>
         <td style="text-align:right;color:#fff;font-size:16px;font-weight:800;">${num0(gt.sms)}</td>
         <td style="text-align:right;color:#fff;font-size:16px;font-weight:800;">${gt.apps||'—'}</td>
-        <td style="text-align:right;color:#fff;font-size:16px;font-weight:800;">${gt.citas||'—'}</td>
-        ${fc(ga.visitas)}
+        <td style="text-align:right;color:#fff;font-size:16px;font-weight:800;" title="${showTitle(gShow)}">${gt.citas||'—'}${gt.citas?showSub(gShow,true):''}</td>
+        ${fc(ga.visitas, (teamF==='cc'&&gt.citas>0&&visDeCita(ga)<=gt.citas)?pctTxt(visDeCita(ga),gt.citas):'')}
         ${fc(ga.aplico, ga.visitas?pctTxt(ga.aplico,ga.visitas):'')}
         <td style="text-align:center;color:#fca5a5;font-size:16px;font-weight:800;">${ga.neg?fmtW(ga.neg):'—'}</td>
         ${fc(ga.aprob, ga.aplico?pctTxt(ga.aprob,ga.aplico):'')}
         ${fc(ga.vend, ga.aprob?pctTxt(ga.vend,ga.aprob):'')}
         <td style="text-align:center;color:#fca5a5;font-size:16px;font-weight:800;">${ga.cancel?fmtW(ga.cancel):'—'}</td>
+        ${proyTd(activeTot,16,true)}
         <td style="text-align:center;color:#fff;font-size:16px;font-weight:800;border-left:1px solid var(--gray-600);" title="ventas activas ÷ visitas">${ga.visitas?pctTxt(activeTot,ga.visitas):'—'}</td>
       </tr>
       <tr style="background:var(--gray-800);border-top:1px solid var(--gray-700);">
-        <td colspan="13" style="padding:5px 10px 9px;font-size:11px;">
+        <td colspan="${NCOL}" style="padding:5px 10px 9px;font-size:11px;">
           <span style="color:#9ca3af;text-transform:uppercase;letter-spacing:.04em;margin-right:12px;">Origen de las ${activeTot} ventas activas:</span>
           ${oriChip('Propio',byOri.Propio)}${oriChip('Call Center',byOri['Call Center'])}${oriChip('Walk-in',byOri['Walk-in'])}${oriChip('Otro',byOri.Otro)}
         </td></tr>`;
@@ -1634,10 +1661,10 @@
           <div style="display:flex;gap:6px;flex-wrap:wrap;">${teamPill('all','Todos')}${teamPill('cc','Call Center')}${teamPill('orlando','Closers Orlando')}${teamPill('kissimmee','Closers Kissimmee')}${teamPill('none','Sin equipo')}</div>
         </div>
         <div class="section-card" style="padding:0;overflow:hidden;margin-top:12px;">
-          <div class="table-wrap"><table><thead><tr>
+          <div class="table-wrap"><table class="prod-table"><thead><tr>
             ${cabecera('nombre','Vendedor','left')}${cabecera('calls','📞','right')}${cabecera('contacts','💬cont','right')}${cabecera('minutes','⏱min','right')}${cabecera('sms','✉SMS','right')}${cabecera('apps','📝app','right')}${cabecera('citas','📅cita','right')}
-            ${cabecera('vis','🚶vis','center')}${cabecera('aplico','Aplicó','center')}${cabecera('neg','Negó','center')}${cabecera('aprob','Aprobó','center')}${cabecera('vend','Vendió','center')}${cabecera('cancel','Cancel.','center')}${cabecera('ratio','Visita→<br>Venta','center','border-left:1px solid var(--gray-200);')}
-          </tr></thead><tbody>${rows?rows+footer:'<tr><td colspan="14" class="empty">Sin producción en este día</td></tr>'}</tbody></table></div>
+            ${cabecera('vis','🚶vis','center')}${cabecera('aplico','Aplicó','center')}${cabecera('neg','Negó','center')}${cabecera('aprob','Aprobó','center')}${cabecera('vend','Vendió','center')}${cabecera('cancel','Cancel.','center')}${DL?cabecera('proy','Proyección','center'):''}${cabecera('ratio','Visita→<br>Venta','center','border-left:1px solid var(--gray-200);')}
+          </tr></thead><tbody>${rows?rows+footer:'<tr><td colspan="${NCOL}" class="empty">Sin producción en este día</td></tr>'}</tbody></table></div>
         </div>`;
     }
 
@@ -2653,14 +2680,22 @@
       return {byPeriod,keys,origin,tot};
     }
 
+    /* Días de trabajo del mes en curso: lunes a sábado (AR cierra los domingos).
+       Devuelve null si el período elegido no es el mes actual: ahí no hay nada que proyectar. */
+    function diasLaborablesMes(){
+      const now=new Date(); const y=now.getFullYear(), m=now.getMonth();
+      const esMesActual = filterPeriod==='mtd' || filterPeriod===`${y}-${String(m+1).padStart(2,'0')}`;
+      if(!esMesActual) return null;
+      const last=new Date(y,m+1,0).getDate(); let total=0, elapsed=0;
+      for(let d=1; d<=last; d++){ if(new Date(y,m,d).getDay()===0) continue; total++; if(d<=now.getDate()) elapsed++; }
+      return elapsed>0 ? {total,elapsed} : null;
+    }
     function projectedSales(sold){
       const now=new Date();
       const todayNum=now.getDate();
-      if(filterPeriod==='mtd'){
-        const totalDays=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
-        if(todayNum===0)return null;
-        return {proj:Math.round(sold/todayNum*totalDays),total:totalDays,elapsed:todayNum};
-      }
+      const _dl=diasLaborablesMes();
+      if(_dl) return {proj:Math.round(sold/_dl.elapsed*_dl.total),total:_dl.total,elapsed:_dl.elapsed};
+      if(filterPeriod==='mtd') return null;
       if(/^\d{4}-\d{2}$/.test(filterPeriod)){
         const[y,m]=filterPeriod.split('-').map(Number);
         if(y===now.getFullYear()&&m===now.getMonth()+1){
