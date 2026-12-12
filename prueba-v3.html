@@ -129,7 +129,7 @@
     .pav{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;font-size:11px;font-weight:800;letter-spacing:.02em;flex:0 0 30px;}
     .pbar{height:3px;border-radius:2px;background:#c7d2fe;margin:3px 0 0 auto;}
     .prod-cards{display:none;}
-    @media(min-width:1500px){
+    @media(min-width:1720px){
       .prod-card{overflow:visible !important;}
       .prod-card .table-wrap{overflow:visible;}
       .prod-table thead tr.grp th{position:sticky;top:var(--prod-top,59px);z-index:4;}
@@ -201,7 +201,7 @@
     .hero-cta:hover{background:rgba(255,255,255,.22);}
 
     /* ===== Layout shell: sidebar + main ===== */
-    .shell{display:flex;min-height:calc(100vh - 59px);max-width:1560px;margin:0 auto;}
+    .shell{display:flex;min-height:calc(100vh - 59px);max-width:1640px;margin:0 auto;}
     .sidebar{width:236px;flex-shrink:0;background:white;border-right:1px solid var(--gray-200);padding:18px 12px 40px;overflow-y:auto;}
     .main-content{flex:1;min-width:0;padding:20px 18px 56px;}
     .hamburger{display:none;background:var(--gray-100);border:none;border-radius:9px;width:38px;height:38px;align-items:center;justify-content:center;font-size:17px;cursor:pointer;color:var(--gray-700);}
@@ -1623,7 +1623,7 @@
         const mainLbl = (open && !isCC) ? 'Propio' : 'TOTAL';
         const fuera = yaNoEsta(p);
         const summary=`<tr class="clickable-row" onclick="toggleProd('${p.key}')" style="border-top:1px solid var(--gray-200);${open?'background:var(--gray-100);':fuera?'background:var(--gray-50);':''}${fuera&&!open?'opacity:.62;':''}">
-          <td style="white-space:nowrap;"><div style="display:flex;align-items:center;gap:9px;">${avatar(p)}<div><div style="font-weight:700;">${escapeHtml(p.name)}${fuera?'<span style="font-size:9px;font-weight:600;color:var(--gray-400);border:1px solid var(--gray-300);border-radius:100px;padding:1px 6px;margin-left:6px;vertical-align:middle;" title="Ya no tiene usuario activo en el CRM">inactivo</span>':''} <span style="color:var(--gray-400);font-size:11px;">${open?'▾':'▸'}</span></div><div style="font-size:11px;color:var(--gray-400);font-weight:400;">${efTeamLabel(p.team)} · ${mainLbl}</div></div></div></td>
+          <td style="white-space:nowrap;"><div style="display:flex;align-items:center;gap:9px;">${avatar(p)}<div><div style="font-weight:700;">${escapeHtml(p.name)}${fuera?'<span style="font-size:9px;font-weight:600;color:var(--gray-400);border:1px solid var(--gray-300);border-radius:100px;padding:1px 6px;margin-left:6px;vertical-align:middle;" title="Ya no tiene usuario activo en el CRM">inactivo</span>':''} <span style="color:var(--gray-400);font-size:13px;">${open?'▾':'▸'}</span></div><div style="font-size:11px;color:var(--gray-400);font-weight:400;">${efTeamLabel(p.team)} · ${mainLbl}</div></div></div></td>
           ${bcell(p.calls,'calls')}${bcell(p.contacts,'contacts')}${bcell(p.minutes,'minutes')}${bcell(p.sms,'sms')}${dcell(p.apps)}${citaTd(p.citas,showDe(p.key))}
           ${firstFunnel}
         </tr>`;
