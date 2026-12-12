@@ -3119,6 +3119,8 @@
       if (r.scheduledBy === 'Call Center' ? esNA(r.setter) : !r.setter.trim()) errs.push('setter');
       if (esNA(r.closer)) errs.push('closer');
       if (!r.closer2.trim()) errs.push('closer2');
+      // El segundo vendedor no puede ser la misma persona que el primero.
+      else if (r.closer.trim() && r.closer2.trim().toLowerCase() === r.closer.trim().toLowerCase()) errs.push('closer2');
       if (r.applied === null) errs.push('applied');
 
       if (r.applied === true) {
@@ -3599,6 +3601,7 @@
     const citaYaPaso = c => new Date(c.start).getTime() <= Date.now();
     const soloDigitos10 = p => { const d = String(p || '').replace(/\D/g, ''); return d.length > 10 ? d.slice(-10) : d; };
     const citaHora = c => new Date(c.start).toLocaleTimeString('es-US', { hour: 'numeric', minute: '2-digit', hourCycle: 'h12', timeZone: 'America/New_York' });
+    const citaTel = p => { const d = soloDigitos10(p); return d.length === 10 ? `${d.slice(0,3)}-${d.slice(3,6)}-${d.slice(6)}` : (p || ''); };
     function citasQueLlegaron() { return _citas.lista.filter(c => c.status === 'showed'); }
     function citasSinMarcar() { return _citas.ok ? _citas.lista.filter(c => citaPendiente(c) && citaYaPaso(c)) : []; }
     function citaEnPantalla() {
@@ -3668,7 +3671,7 @@
       if (_citas.cargando && !L.length) res = 'Leyendo el calendario…';
       else if (_citas.error) res = `<span class="falta">${escapeHtml(_citas.error)}</span>`;
       else if (!L.length) res = 'No hay citas en el calendario para hoy';
-      else res = `<b>${L.length}</b> ${L.length === 1 ? 'cita' : 'citas'} · <b>${L.filter(c => c.status === 'showed').length}</b> llegaron · ` +
+      else res = `<b>${L.length}</b> ${L.length === 1 ? 'cita' : 'citas'} · ${(n => `<b>${n}</b> ${n === 1 ? 'llegó' : 'llegaron'}`)(L.filter(c => c.status === 'showed').length)} · ` +
         (falta.length ? `<span class="falta"><b>${falta.length}</b> por marcar</span>` : '<span class="ok">todas marcadas ✓</span>');
       const filas = L.map(c => {
         const ocupada = !!_citas.ocupadas[c.id];
@@ -3677,7 +3680,7 @@
         const equipo = c.bookerTeam === 'call-center' ? 'Call Center' : (c.bookerTeam ? 'Vendedor' : '');
         return `<div class="cita-row ${citaPendiente(c) && citaYaPaso(c) ? 'pend-vencida' : ''}">
           <div class="cita-hora">${citaHora(c)}</div>
-          <div class="cita-cli" title="${escapeAttr(c.contactName)}">${escapeHtml(c.contactName || 'Sin nombre')}<span>${escapeHtml(c.phone || '')}</span></div>
+          <div class="cita-cli" title="${escapeAttr(c.contactName)}">${escapeHtml(c.contactName || 'Sin nombre')}<span>${escapeHtml(citaTel(c.phone))}</span></div>
           <div class="cita-quien">${c.bookerName ? 'Agendó ' + escapeHtml(c.bookerName) : 'Sin dato de quién agendó'}${equipo ? ` <em>· ${equipo}</em>` : ''}</div>
           <div class="cita-btns">${btns}</div>
         </div>`;
