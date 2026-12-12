@@ -120,6 +120,37 @@
     .prod-table tbody tr{transition:background .12s ease;}
     .prod-table tbody tr.clickable-row:hover{background:#eef2ff !important;}
     .prod-table td.clickable-row:hover span{text-decoration:underline;}
+    .prod-table thead th{background:#fff;}
+    .prod-table thead tr.grp th{font-size:10px;letter-spacing:.09em;color:var(--gray-400);padding:9px 7px 3px;border-bottom:none;cursor:default;text-align:center;}
+    .prod-table thead tr.grp th.g{box-shadow:inset 0 -2px 0 var(--gray-200);}
+    .prod-table thead tr.grp th.g + th.g{border-left:8px solid #fff;}
+    .prod-table tr.prod-det{animation:prodIn .22s ease;}
+    @keyframes prodIn{from{opacity:0;transform:translateY(-4px);}to{opacity:1;transform:none;}}
+    .pbar{height:3px;border-radius:2px;background:#c7d2fe;margin:3px 0 0 auto;}
+    .prod-cards{display:none;}
+    @media(min-width:1720px){
+      .prod-card{overflow:visible !important;}
+      .prod-card .table-wrap{overflow:visible;}
+      .prod-table thead tr.grp th{position:sticky;top:var(--prod-top,59px);z-index:4;}
+      .prod-table thead tr.cols th{position:sticky;top:calc(var(--prod-top,59px) + 27px);z-index:4;box-shadow:0 1px 0 var(--gray-200),0 6px 8px -6px rgba(15,23,42,.12);}
+      .prod-table thead tr.grp th:first-child{border-top-left-radius:14px;}
+      .prod-table thead tr.grp th:last-child{border-top-right-radius:14px;}
+      .prod-table tbody tr:last-child td:first-child{border-bottom-left-radius:14px;}
+      .prod-table tbody tr:last-child td:last-child{border-bottom-right-radius:14px;}
+    }
+    @media(max-width:640px){
+      .prod-card{display:none;}
+      .prod-cards{display:block;margin-top:12px;}
+      .pt-nota{white-space:normal !important;}
+      .pcard{background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:12px 14px;margin-bottom:10px;}
+      .pcard:active{background:var(--gray-50);}
+      .pc-head{display:flex;align-items:center;gap:10px;}
+      .pc-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 6px;margin-top:12px;}
+      .pc-stat .v{font-size:17px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;}
+      .pc-stat .k{font-size:11px;color:var(--gray-500);font-weight:600;}
+      .pc-stat .s{font-size:11px;font-weight:700;}
+      .pc-ori{margin-top:10px;padding-top:9px;border-top:1px solid var(--gray-200);font-size:13px;color:var(--gray-700);display:flex;flex-direction:column;gap:5px;}
+    }
     table{width:100%;border-collapse:collapse;font-size:13px;}
     th{text-align:left;padding:9px 7px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;color:var(--gray-500);border-bottom:1px solid var(--gray-200);white-space:nowrap;cursor:pointer;user-select:none;}
     th:hover{color:var(--gray-800);}
@@ -170,7 +201,7 @@
     .hero-cta:hover{background:rgba(255,255,255,.22);}
 
     /* ===== Layout shell: sidebar + main ===== */
-    .shell{display:flex;min-height:calc(100vh - 59px);max-width:1560px;margin:0 auto;}
+    .shell{display:flex;min-height:calc(100vh - 59px);max-width:1640px;margin:0 auto;}
     .sidebar{width:236px;flex-shrink:0;background:white;border-right:1px solid var(--gray-200);padding:18px 12px 40px;overflow-y:auto;}
     .main-content{flex:1;min-width:0;padding:20px 18px 56px;}
     .hamburger{display:none;background:var(--gray-100);border:none;border-radius:9px;width:38px;height:38px;align-items:center;justify-content:center;font-size:17px;cursor:pointer;color:var(--gray-700);}
@@ -1516,7 +1547,7 @@
       const NCOL = DL ? 15 : 14;
       const proyNum = act => Math.round(act/DL.elapsed*DL.total*10)/10;
       const proyTd = (act,num,dark) => !DL ? '' :
-        `<td style="text-align:center;font-size:${num||15}px;font-weight:800;color:${act>0?(dark?'#fbbf24':'#b45309'):(dark?'#6b7280':'var(--gray-300)')};" title="${act>0?`${fmtW(act)} ventas activas en ${DL.elapsed} días trabajados → a este ritmo cierra el mes con ${fmtW(proyNum(act))} (${DL.total} días de trabajo, lunes a sábado)`:'sin ventas todavía'}">${act>0?fmtW(proyNum(act)):'—'}</td>`;
+        `<td style="text-align:center;border-left:1px solid ${dark?'var(--gray-600)':'var(--gray-200)'};font-size:${num||15}px;font-weight:800;color:${act>0?(dark?'#fbbf24':'#b45309'):(dark?'#6b7280':'var(--gray-300)')};" title="${act>0?`${fmtW(act)} ventas activas en ${DL.elapsed} días trabajados → a este ritmo cierra el mes con ${fmtW(proyNum(act))} (${DL.total} días de trabajo, lunes a sábado)`:'sin ventas todavía'}">${act>0?fmtW(proyNum(act)):'—'}</td>`;
       // Show rate real del calendario: de las citas que agendó la persona y ya tienen
       // resultado, cuántas llegaron. Mismo cálculo que la pestaña Análisis.
       const showDe = key => { const o=(window._outcomeByPerson||{})[key]; if(!o) return null;
@@ -1571,9 +1602,13 @@
         const sub=(p,col,tt)=>p?`<div style="font-size:11px;color:${col||'var(--gray-700)'};font-weight:${col?700:600};line-height:1.2;"${tt?` title="${tt}"`:''}>${p}</div>`:'';
         const cell=(n,key,pct,extra,col,tt)=>`<td style="text-align:center;${extra||''}" ${n?`class="clickable-row" onclick="event.stopPropagation();prodShow('${key}','${dim}')"${tt?'':' title="ver"'}`:''}><span style="font-size:${num}px;font-weight:700;">${n?fmtW(n):'—'}</span>${n?sub(pct,col,tt):''}</td>`;
         const cancelCell=`<td style="text-align:center;font-size:${num}px;color:${a.cancel?'var(--red)':'var(--gray-300)'};" title="ventas que luego se cancelaron">${a.cancel?fmtW(a.cancel):'—'}</td>`;
-        return `${cell(a.visitas,kV,citas>0&&a.visitas<=citas?pctTxt(a.visitas,citas):'')}${cell(a.aplico,kAp,pctTxt(a.aplico,a.visitas),'',semColor(a.aplico,a.visitas,REF.aplico),semTitle(a.aplico,a.visitas,REF.aplico,'Aplicaron de las visitas'))}<td style="text-align:center;font-size:${num}px;color:${a.neg?'var(--red)':'var(--gray-300)'};">${a.neg?fmtW(a.neg):'—'}</td>${cell(a.aprob,kApr,pctTxt(a.aprob,a.aplico),'',semColor(a.aprob,a.aplico,REF.aprob),semTitle(a.aprob,a.aplico,REF.aprob,'Aprobados de los que aplicaron'))}${cell(a.vend,kVe,pctTxt(a.vend,a.aprob),'font-weight:700;',semColor(a.vend,a.aprob,REF.vend),semTitle(a.vend,a.aprob,REF.vend,'Vendidos de los aprobados'))}${cancelCell}${DL?(conProy?proyTd(a.vend-a.cancel,num):'<td></td>'):''}<td style="text-align:center;font-weight:700;font-size:${num}px;color:${a.visitas?(semColor(a.vend-a.cancel,a.visitas,REF.ratio)||'var(--gray-900)'):'var(--gray-300)'};border-left:1px solid var(--gray-200);" title="${a.visitas?semTitle(a.vend-a.cancel,a.visitas,REF.ratio,'Ventas activas de las visitas'):''}">${a.visitas?pctTxt(a.vend-a.cancel,a.visitas):'—'}</td>`;
+        return `${cell(a.visitas,kV,citas>0&&a.visitas<=citas?pctTxt(a.visitas,citas):'')}${cell(a.aplico,kAp,pctTxt(a.aplico,a.visitas),'',semColor(a.aplico,a.visitas,REF.aplico),semTitle(a.aplico,a.visitas,REF.aplico,'Aplicaron de las visitas'))}<td style="text-align:center;font-size:${num}px;color:${a.neg?'var(--red)':'var(--gray-300)'};">${a.neg?fmtW(a.neg):'—'}</td>${cell(a.aprob,kApr,pctTxt(a.aprob,a.aplico),'',semColor(a.aprob,a.aplico,REF.aprob),semTitle(a.aprob,a.aplico,REF.aprob,'Aprobados de los que aplicaron'))}${cell(a.vend,kVe,pctTxt(a.vend,a.aprob),'font-weight:700;',semColor(a.vend,a.aprob,REF.vend),semTitle(a.vend,a.aprob,REF.vend,'Vendidos de los aprobados'))}${cancelCell}${DL?(conProy?proyTd(a.vend-a.cancel,num):'<td style="border-left:1px solid var(--gray-200);"></td>'):''}<td style="text-align:center;font-weight:700;font-size:${num}px;color:${a.visitas?(semColor(a.vend-a.cancel,a.visitas,REF.ratio)||'var(--gray-900)'):'var(--gray-300)'};${DL?'':'border-left:1px solid var(--gray-200);'}" title="${a.visitas?semTitle(a.vend-a.cancel,a.visitas,REF.ratio,'Ventas activas de las visitas'):''}">${a.visitas?pctTxt(a.vend-a.cancel,a.visitas):'—'}</td>`;
       };
       const dcell=(v,cls,num)=>`<td style="text-align:right;font-size:${num||15}px;${cls||''}">${v||'—'}</td>`;
+      // Número con una barrita debajo: de un vistazo se ve quién trabajó más el teléfono.
+      const MX={calls:1,contacts:1,minutes:1,sms:1};
+      people.forEach(p=>Object.keys(MX).forEach(k=>{ if((p[k]||0)>MX[k]) MX[k]=p[k]; }));
+      const bcell=(raw,k)=>`<td style="text-align:right;font-size:15px;">${raw?Math.round(raw).toLocaleString('en-US'):'—'}${raw?`<div class="pbar" style="width:${Math.max(6,Math.round(raw/MX[k]*100))}%;"></div>`:''}</td>`;
       const rows=people.map(p=>{
         const open=window._prodOpen.has(p.key);
         const byO={}; ORIGINS.forEach(o=>byO[o]=p.recs.filter(v=>prodOrigin(v)===o));
@@ -1585,8 +1620,8 @@
         const mainLbl = (open && !isCC) ? 'Propio' : 'TOTAL';
         const fuera = yaNoEsta(p);
         const summary=`<tr class="clickable-row" onclick="toggleProd('${p.key}')" style="border-top:1px solid var(--gray-200);${open?'background:var(--gray-100);':fuera?'background:var(--gray-50);':''}${fuera&&!open?'opacity:.62;':''}">
-          <td style="font-weight:700;white-space:nowrap;"><span style="color:var(--gray-400);">${open?'▾':'▸'}</span> ${escapeHtml(p.name)}${fuera?'<span style="font-size:9px;font-weight:600;color:var(--gray-400);border:1px solid var(--gray-300);border-radius:100px;padding:1px 6px;margin-left:6px;vertical-align:middle;" title="Ya no tiene usuario activo en el CRM">inactivo</span>':''}<div style="font-size:10px;color:var(--gray-400);font-weight:400;margin-left:14px;">${efTeamLabel(p.team)} · ${mainLbl}</div></td>
-          ${dcell(calls)}${dcell(p.contacts)}${dcell(mins)}${dcell(sms)}${dcell(p.apps)}${citaTd(p.citas,showDe(p.key))}
+          <td style="white-space:nowrap;"><div style="display:flex;align-items:center;gap:9px;"><div><div style="font-weight:700;">${escapeHtml(p.name)}${fuera?'<span style="font-size:9px;font-weight:600;color:var(--gray-400);border:1px solid var(--gray-300);border-radius:100px;padding:1px 6px;margin-left:6px;vertical-align:middle;" title="Ya no tiene usuario activo en el CRM">inactivo</span>':''} <span style="color:var(--gray-400);font-size:13px;">${open?'▾':'▸'}</span></div><div style="font-size:11px;color:var(--gray-400);font-weight:400;">${efTeamLabel(p.team)} · ${mainLbl}</div></div></div></td>
+          ${bcell(p.calls,'calls')}${bcell(p.contacts,'contacts')}${bcell(p.minutes,'minutes')}${bcell(p.sms,'sms')}${dcell(p.apps)}${citaTd(p.citas,showDe(p.key))}
           ${firstFunnel}
         </tr>`;
         let detail='';
@@ -1600,14 +1635,14 @@
           const renderGrp=(label,arr)=>{ if(!arr.length)return '';
             arr.sort((a,b)=>prodAgg(byCloser[b]).vend-prodAgg(byCloser[a]).vend||prodAgg(byCloser[b]).visitas-prodAgg(byCloser[a]).visitas);
             let out=`<tr style="background:var(--gray-50);"><td colspan="${NCOL}" style="padding:7px 8px 4px 26px;font-size:10px;font-weight:800;color:var(--gray-500);letter-spacing:.05em;text-transform:uppercase;">${label}</td></tr>`;
-            out+=arr.map(c=>`<tr style="background:var(--gray-50);"><td style="padding-left:34px;color:var(--gray-700);font-size:12px;">${escapeHtml(c)}</td><td></td><td></td><td></td><td></td><td></td><td></td>${cells(byCloser[c],p.name+' · '+c,0,13)}</tr>`).join('');
+            out+=arr.map(c=>`<tr class="prod-det" style="background:var(--gray-50);"><td style="padding-left:34px;color:var(--gray-700);font-size:12px;">${escapeHtml(c)}</td><td></td><td></td><td></td><td></td><td></td><td></td>${cells(byCloser[c],p.name+' · '+c,0,13)}</tr>`).join('');
             const subRecs=[]; arr.forEach(c=>subRecs.push(...byCloser[c]));
             out+=`<tr style="background:var(--gray-200);font-weight:800;"><td style="padding-left:26px;color:var(--gray-900);font-size:12px;">Total ${label.replace('Closers de ','')}</td><td></td><td></td><td></td><td></td><td></td><td></td>${cells(subRecs,p.name+' · Total '+label,0,13)}</tr>`;
             return out; };
           detail = renderGrp('Closers de Orlando',grp.orlando)+renderGrp('Closers de Kissimmee',grp.kissimmee)+renderGrp('Otros',grp.otro);
         } else if(open){
           detail=[['Call Center','Call Center'],['Walk-in','Walk-in'],['Otro','Otro']].map(([o,lbl])=>{const rs=byO[o]; if(!rs.length)return '';
-            return `<tr style="background:var(--gray-50);">
+            return `<tr class="prod-det" style="background:var(--gray-50);">
               <td style="padding-left:26px;color:var(--gray-500);font-size:12px;">${lbl}</td><td></td><td></td><td></td><td></td><td></td><td></td>${cells(rs,p.name+' · '+o,0,13)}</tr>`;}).join('');
           // TOTAL al final = banda oscura, cierre de la suma (sin cita→vis)
           detail+=`<tr style="background:var(--gray-200);font-weight:800;border-top:2px solid var(--gray-300);">
@@ -1654,7 +1689,7 @@
         ${fc(ga.vend, ga.aprob?pctTxt(ga.vend,ga.aprob):'')}
         <td style="text-align:center;color:#fca5a5;font-size:16px;font-weight:800;">${ga.cancel?fmtW(ga.cancel):'—'}</td>
         ${proyTd(activeTot,16,true)}
-        <td style="text-align:center;color:#fff;font-size:16px;font-weight:800;border-left:1px solid var(--gray-600);" title="ventas activas ÷ visitas">${ga.visitas?pctTxt(activeTot,ga.visitas):'—'}</td>
+        <td style="text-align:center;color:#fff;font-size:16px;font-weight:800;${DL?'':'border-left:1px solid var(--gray-600);'}" title="ventas activas ÷ visitas">${ga.visitas?pctTxt(activeTot,ga.visitas):'—'}</td>
       </tr>
       <tr style="background:var(--gray-800);border-top:1px solid var(--gray-700);">
         <td colspan="${NCOL}" style="padding:5px 10px 9px;font-size:11px;">
@@ -1663,7 +1698,7 @@
         </td></tr>`;
 
       const _gd=(gShow.showed||0)+(gShow.noshow||0), _gsr=_gd?Math.round(gShow.showed/_gd*100):null;
-      const tarjeta=(lbl,val,nota,color)=>`<div class="section-card" style="padding:12px 16px;flex:1;min-width:150px;margin-bottom:0;"><div style="font-size:12px;color:var(--gray-500);font-weight:600;white-space:nowrap;">${lbl}</div><div style="font-size:28px;font-weight:800;color:${color||'var(--gray-900)'};line-height:1.15;margin-top:2px;">${val}</div><div style="font-size:11px;font-weight:600;color:var(--gray-500);margin-top:1px;white-space:nowrap;">${nota||'&nbsp;'}</div></div>`;
+      const tarjeta=(lbl,val,nota,color)=>`<div class="section-card" style="padding:12px 16px;flex:1;min-width:150px;margin-bottom:0;"><div style="font-size:12px;color:var(--gray-500);font-weight:600;white-space:nowrap;">${lbl}</div><div style="font-size:28px;font-weight:800;color:${color||'var(--gray-900)'};line-height:1.15;margin-top:2px;">${val}</div><div class="pt-nota" style="font-size:11px;font-weight:600;color:var(--gray-500);margin-top:1px;white-space:nowrap;">${nota||'&nbsp;'}</div></div>`;
       const franja = rows ? `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
         ${tarjeta('Ventas activas', fmtW(activeTot), ga.cancel?`${fmtW(ga.cancel)} canceladas aparte`:'sin canceladas', '#059669')}
         ${DL?tarjeta('Proyección del mes', activeTot>0?fmtW(proyNum(activeTot)):'—', `día ${DL.elapsed} de ${DL.total} de trabajo`, '#b45309'):''}
@@ -1672,6 +1707,20 @@
         ${tarjeta('Visitas', ga.visitas?fmtW(ga.visitas):'—', ga.visitas?`${pctTxt(ga.aplico,ga.visitas)} aplicó · ${pctTxt(ga.aprob,ga.aplico)||'0%'} aprobó`:'')}
         ${tarjeta('Citas agendadas', gt.citas?num0(gt.citas):'—', `${num0(gt.calls)} llamadas`)}
       </div>` : '';
+      const cards=people.map(p=>{
+        const a=prodAgg(p.recs), act=a.vend-a.cancel, st=showDe(p.key), open=window._prodOpen.has(p.key);
+        const sd=st?(st.showed||0)+(st.noshow||0):0, sr=sd?Math.round(st.showed/sd*100):null;
+        const stat=(k,v,sub,col)=>`<div class="pc-stat"><div class="v">${v}</div><div class="k">${k}</div>${sub?`<div class="s" style="color:${col||'var(--gray-500)'};">${sub}</div>`:''}</div>`;
+        const pc=(n,d,ref)=>d>0?[pctTxt(n,d),semColor(n,d,ref)]:['',null];
+        const [pa,ca]=pc(a.aplico,a.visitas,REF.aplico),[pb,cb]=pc(a.aprob,a.aplico,REF.aprob),[pv,cv]=pc(a.vend,a.aprob,REF.vend),[pr,cr]=pc(act,a.visitas,REF.ratio);
+        const ori=open?`<div class="pc-ori">${ORIGINS.map(o=>{const x=prodAgg(p.recs.filter(v=>prodOrigin(v)===o)); return x.visitas?`<div><b>${o}</b>: ${fmtW(x.visitas)} visitas · ${fmtW(x.aprob)} aprobados · ${fmtW(x.vend-x.cancel)} ventas</div>`:'';}).join('')||'<div>Sin visitas en este período</div>'}</div>`:'';
+        return `<div class="pcard" onclick="toggleProd('${p.key}')" style="${yaNoEsta(p)?'opacity:.62;':''}">
+          <div class="pc-head"><div style="flex:1;min-width:0;"><div style="font-weight:800;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(p.name)}</div><div style="font-size:12px;color:var(--gray-500);">${efTeamLabel(p.team)}</div></div>
+            <div style="text-align:right;"><div style="font-size:22px;font-weight:800;color:${act>0?'#059669':'var(--gray-300)'};line-height:1;">${act>0?fmtW(act):'0'}</div><div style="font-size:11px;color:var(--gray-500);font-weight:600;">ventas</div>${DL&&act>0?`<div style="font-size:11px;color:#b45309;font-weight:700;white-space:nowrap;">va para ${fmtW(proyNum(act))}</div>`:''}</div></div>
+          <div class="pc-grid">
+            ${stat('Llamadas',p.calls?p.calls.toLocaleString('en-US'):'—')}${stat('Minutos',p.minutes?Math.round(p.minutes).toLocaleString('en-US'):'—')}${stat('Citas',p.citas||'—',sr===null?'':sr+'% llegó',sr===null?null:showColor(sr))}${stat('Visitas',a.visitas?fmtW(a.visitas):'—')}
+            ${stat('Aplicó',a.aplico?fmtW(a.aplico):'—',pa,ca)}${stat('Aprobó',a.aprob?fmtW(a.aprob):'—',pb,cb)}${stat('Vendió',a.vend?fmtW(a.vend):'—',pv,cv)}${stat('Visita → venta',pr?`<span style="color:${cr||'inherit'};">${pr}</span>`:'—')}
+          </div>${ori}</div>`; }).join('');
       const teamPill=(t,l)=>`<button onclick="setProdTeam('${t}')" style="padding:7px 14px;border-radius:20px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;border:1px solid ${teamF===t?'var(--primary)':'var(--gray-200)'};background:${teamF===t?'var(--primary)':'white'};color:${teamF===t?'white':'var(--gray-600)'};">${l}</button>`;
       document.getElementById('main-content').innerHTML=`
         <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;">
@@ -1680,12 +1729,16 @@
           <div style="display:flex;gap:6px;flex-wrap:wrap;">${teamPill('all','Todos')}${teamPill('cc','Call Center')}${teamPill('orlando','Closers Orlando')}${teamPill('kissimmee','Closers Kissimmee')}${teamPill('none','Sin equipo')}</div>
         </div>
         ${franja}
-        <div class="section-card" style="padding:0;overflow:hidden;margin-top:12px;">
-          <div class="table-wrap"><table class="prod-table"><thead><tr>
-            ${cabecera('nombre','Vendedor','left')}${cabecera('calls','📞','right')}${cabecera('contacts','💬cont','right')}${cabecera('minutes','⏱min','right')}${cabecera('sms','✉SMS','right')}${cabecera('apps','📝app','right')}${cabecera('citas','📅cita','right')}
-            ${cabecera('vis','🚶vis','center')}${cabecera('aplico','Aplicó','center')}${cabecera('neg','Negó','center')}${cabecera('aprob','Aprobó','center')}${cabecera('vend','Vendió','center')}${cabecera('cancel','Cancel.','center')}${DL?cabecera('proy','Proyección','center'):''}${cabecera('ratio','Visita→<br>Venta','center','border-left:1px solid var(--gray-200);')}
+        <div class="prod-cards">${cards}</div>
+        <div class="section-card prod-card" style="padding:0;overflow:hidden;margin-top:12px;">
+          <div class="table-wrap"><table class="prod-table"><thead>
+          <tr class="grp"><th></th><th class="g" colspan="5">Trabajo del período</th><th class="g" colspan="7">De la cita a la venta</th><th class="g" colspan="${DL?2:1}">Resultado</th></tr>
+          <tr class="cols">
+            ${cabecera('nombre','Vendedor','left')}${cabecera('calls','Llamadas','right')}${cabecera('contacts','Contactos','right')}${cabecera('minutes','Minutos','right')}${cabecera('sms','SMS','right')}${cabecera('apps','Aplicaciones','right')}${cabecera('citas','Citas','right')}
+            ${cabecera('vis','Visitas','center')}${cabecera('aplico','Aplicó','center')}${cabecera('neg','Negó','center')}${cabecera('aprob','Aprobó','center')}${cabecera('vend','Vendió','center')}${cabecera('cancel','Canceló','center')}${DL?cabecera('proy','Proyección','center','border-left:1px solid var(--gray-200);'):''}${cabecera('ratio','Visita → venta','center',DL?'':'border-left:1px solid var(--gray-200);')}
           </tr></thead><tbody>${rows?rows+footer:'<tr><td colspan="${NCOL}" class="empty">Sin producción en este día</td></tr>'}</tbody></table></div>
         </div>`;
+      try{ const tb=document.querySelector('.topbar'); if(tb) document.documentElement.style.setProperty('--prod-top', tb.offsetHeight+'px'); }catch(e){}
     }
 
     /* Encabezado clicable. Primer click ordena de mayor a menor, que es lo que uno
