@@ -1596,20 +1596,55 @@
       const sr=T.cVenc?Math.round(T.cShow/T.cVenc*100):null;
       const colSr=r=>r>=60?'#059669':r>=45?'#b45309':'#dc2626';
       const n0=n=>Math.round(n||0).toLocaleString('en-US');
-      const tj=(lbl,val,nota,col)=>`<div class="section-card" style="flex:1;min-width:118px;padding:11px 14px;margin-bottom:0;"><div style="font-size:11px;color:var(--gray-500);font-weight:600;white-space:nowrap;">${lbl}</div><div style="font-size:24px;font-weight:800;line-height:1.15;color:${col||'var(--gray-900)'};">${val}</div><div style="font-size:11px;font-weight:600;color:var(--gray-500);line-height:1.25;">${nota||'&nbsp;'}</div></div>`;
       const nDias=dias.filter(d=>D[d].calls>0||D[d].recs.length>0||D[d].agend>0).length||1;
-      const tarjetas=`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
+      // ---- embudo de la persona contra su equipo (solo visitas suyas, números enteros) ----
+      const emb=recs=>{const r=recs.filter(v=>!v._apoyo); return {v:r.length, apl:r.filter(v=>v.applied===true).length, apr:r.filter(v=>v.result==='approved').length, ven:r.filter(v=>v.sale===true&&v.cancelled!==true).length};};
+      const sumE=(a,e)=>{a.v+=e.v;a.apl+=e.apl;a.apr+=e.apr;a.ven+=e.ven;return a;};
+      const comp=Object.values(P).filter(x=>x.team===p.team&&x.name!==SIN_CERRADOR);
+      const nomEq={cc:'el Call Center',orlando:'los vendedores de Orlando',kissimmee:'los vendedores de Kissimmee'}[p.team]||'su grupo';
+      const yo=emb(p.recs), eq=comp.reduce((a,x)=>sumE(a,emb(x.recs)),{v:0,apl:0,apr:0,ven:0});
+      const eqShow=citaShow(x=>(window._agentTeam||{})[x.ln]===p.team);
+      const kpi=(titulo,n,d,en,ed,unidad)=>{ const r=d?Math.round(n/d*100):null, re=ed?Math.round(en/ed*100):null, dif=(r!==null&&re!==null)?r-re:null;
+        const col=dif===null?'var(--gray-500)':dif>=0?'#059669':dif<=-10?'#dc2626':'#b45309';
+        return `<div class="section-card" style="flex:1;min-width:200px;padding:12px 14px;margin-bottom:0;">
+          <div style="font-size:12px;color:var(--gray-600);font-weight:700;">${titulo}</div>
+          <div style="display:flex;align-items:baseline;gap:8px;"><div style="font-size:30px;font-weight:800;line-height:1.15;color:${col};">${r===null?'0%':r+'%'}</div><div style="font-size:12px;font-weight:600;color:var(--gray-500);">${n} de ${d} ${unidad}</div></div>
+          <div style="position:relative;height:8px;background:var(--gray-100);border-radius:100px;margin:7px 0 6px;"><div style="position:absolute;left:0;top:0;bottom:0;width:${Math.min(r||0,100)}%;background:${col};border-radius:100px;"></div>${re===null?'':`<div title="${nomEq}: ${re}%" style="position:absolute;top:-4px;bottom:-4px;left:calc(${Math.min(re,100)}% - 1px);width:3px;background:var(--gray-900);border-radius:2px;"></div>`}</div>
+          <div style="font-size:12px;font-weight:600;color:var(--gray-600);">${re===null?'Sin dato del equipo':`${nomEq.charAt(0).toUpperCase()+nomEq.slice(1)}: ${re}% · <span style="color:${col};font-weight:800;">${dif>0?'+':''}${dif} puntos</span>`}</div></div>`; };
+      const kpis=`<div style="font-weight:800;font-size:15px;margin:14px 0 6px;">Cómo convierte, contra ${nomEq} <span style="font-weight:600;font-size:12px;color:var(--gray-500);">· la raya negra es el equipo</span></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        ${kpi('Llegaron a sus citas',T.cShow,T.cVenc,eqShow.showed,eqShow.vencidas,'citas')}
+        ${kpi('De visita a aplicación',yo.apl,yo.v,eq.apl,eq.v,'visitas')}
+        ${kpi('De aplicación a aprobado',yo.apr,yo.apl,eq.apr,eq.apl,'aplicaciones')}
+        ${kpi('De aprobado a vendido',yo.ven,yo.apr,eq.ven,eq.apr,'aprobados')}
+        ${kpi('Cierre: de visita a vendido',yo.ven,yo.v,eq.ven,eq.v,'visitas')}</div>`;
+      // ---- producción propia contra la que le dan ----
+      const porO=(recs,o)=>emb(recs.filter(v=>o.includes(prodOrigin(v))));
+      const filaO=(lbl,o,fuerte)=>{ const m=porO(p.recs,o), e=comp.reduce((a,x)=>sumE(a,porO(x.recs,o)),{v:0,apl:0,apr:0,ven:0});
+        const c=m.v?Math.round(m.ven/m.v*100):null, ce=e.v?Math.round(e.ven/e.v*100):null;
+        const col=c===null||ce===null?'var(--gray-500)':c>=ce?'#059669':c<=ce-10?'#dc2626':'#b45309';
+        const zz=n=>n?n:'<span style="color:var(--gray-300);">0</span>';
+        return `<tr style="border-top:1px solid var(--gray-100);${fuerte?'font-weight:800;background:var(--gray-50);':''}"><td style="font-weight:700;white-space:nowrap;">${lbl}</td><td style="text-align:center;">${zz(m.v)}</td><td style="text-align:center;">${zz(m.apl)}</td><td style="text-align:center;">${zz(m.apr)}</td><td style="text-align:center;color:#059669;font-weight:800;">${zz(m.ven)}</td><td style="text-align:center;font-weight:800;color:${col};">${c===null?'<span style="color:var(--gray-300);">0%</span>':c+'%'}</td><td style="text-align:center;color:var(--gray-600);">${ce===null?'0%':ce+'%'}</td></tr>`; };
+      const th2=(t,al)=>`<th style="text-align:${al||'center'};padding:8px 10px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--gray-500);white-space:nowrap;">${t}</th>`;
+      const mP=porO(p.recs,['Propio']), mD=porO(p.recs,['Call Center','Walk-in']);
+      const de10=m=>m.v?(Math.round(m.ven/m.v*100)/10).toString():'0';
+      const origen=isCC?'':`<div class="section-card" style="flex:1.5;min-width:520px;padding:0;overflow:hidden;margin-bottom:0;"><div style="padding:12px 16px 4px;font-weight:800;font-size:15px;">Lo que genera contra lo que le dan</div>
+        <table style="width:100%;border-collapse:collapse;font-size:14px;"><thead><tr>${th2('De dónde vino la visita','left')}${th2('Visitas')}${th2('Aplicaron')}${th2('Aprobados')}${th2('Vendidos')}${th2('Cierre')}${th2('Cierre del equipo')}</tr></thead><tbody>
+        ${filaO('Propia',['Propio'])}${filaO('Del Call Center',['Call Center'])}${filaO('Llegó sin cita',['Walk-in'])}${filaO('Total',['Propio','Call Center','Walk-in'],1)}</tbody></table>
+        <div style="padding:10px 16px 12px;font-size:13px;font-weight:600;color:var(--gray-700);">De cada 10 visitas propias vende <b>${de10(mP)}</b>; de cada 10 que le dan, vende <b>${de10(mD)}</b>. ${mP.v===0?'<span style="color:#dc2626;font-weight:800;">No trajo ninguna visita propia en el período.</span>':`El ${Math.round(mP.v/(yo.v||1)*100)}% de sus visitas las generó por su cuenta.`}</div></div>`;
+      // ---- actividad y resultado ----
+      const ventasDe=x=>{const a=prodAgg(x.recs);return a.vend-a.cancel;};
+      const puesto=comp.filter(x=>ventasDe(x)>act).length+1;
+      const tj=(lbl,val,nota,col)=>`<div style="flex:1 1 30%;min-width:130px;border:1px solid var(--gray-200);border-radius:10px;padding:9px 12px;background:#fff;"><div style="font-size:11px;color:var(--gray-500);font-weight:600;white-space:nowrap;">${lbl}</div><div style="font-size:22px;font-weight:800;line-height:1.15;color:${col||'var(--gray-900)'};">${val}</div><div style="font-size:11px;font-weight:600;color:var(--gray-500);line-height:1.25;white-space:nowrap;">${nota||'&nbsp;'}</div></div>`;
+      const activ=`<div class="section-card" style="flex:1;min-width:340px;padding:12px 14px;margin-bottom:0;"><div style="font-weight:800;font-size:15px;margin-bottom:8px;">Trabajo y resultado</div><div style="display:flex;gap:8px;flex-wrap:wrap;">
+        ${tj('Carros vendidos',fmtW(act),A.pareja?`${A.pareja} en pareja`:`puesto ${puesto} de ${comp.length}`,'#059669')}
+        ${DL?tj('Proyección propia',fmtW(proy(propias)),`con ${fmtW(propias)} propias`,propias>0?'#b45309':'#dc2626'):''}
+        ${DL?tj('Proyección total',fmtW(proy(act)),`día ${DL.elapsed} de ${DL.total} de trabajo`):''}
         ${tj('Llamadas',n0(T.calls),`${n0(T.calls/nDias)} por día trabajado`)}
         ${tj('Contactos',n0(T.contacts),`${n0(T.minutes)} minutos hablados`)}
         ${tj('Citas agendadas',n0(T.agend),`${(T.agend/nDias).toFixed(1)} por día trabajado`)}
-        ${tj('Llegaron a su cita',sr===null?'0':sr+'%',T.cVenc?`${T.cShow} de ${T.cVenc} citas${T.cSin?` · ${T.cSin} sin marcar`:''}`:'sin citas vencidas',sr===null?null:colSr(sr))}
-        ${tj('Visitas',A.visitas,isCC?'de sus citas':'que llevó')}
-        ${tj('Aplicaron',A.aplico,pctT(A.aplico,A.visitas)+' de visitas')}
-        ${tj('Aprobados',A.aprob,pctT(A.aprob,A.aplico)+' de aplicados')}
-        ${tj('Vendidos',fmtW(act),A.pareja?`${A.pareja} en pareja`:pctT(A.vend,A.aprob)+' de aprobados','#059669')}
-        ${DL?tj('Proyección propia',fmtW(proy(propias)),`con ${fmtW(propias)} propias`,propias>0?'#b45309':'#dc2626'):''}
-        ${DL?tj('Proyección total',fmtW(proy(act)),`día ${DL.elapsed} de ${DL.total} de trabajo`):''}
-      </div>`;
+      </div></div>`;
+      const tarjetas=kpis+`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;align-items:stretch;">${origen}${activ}</div>`;
       // ---- tabla día por día ----
       const DS=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
       const fd=d=>{const x=new Date(d+'T00:00:00');return `${DS[x.getDay()]} ${x.getDate()} ${MONTHS[x.getMonth()].slice(0,3).toLowerCase()}`;};
