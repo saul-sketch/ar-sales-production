@@ -562,6 +562,8 @@
       rb.textContent=me.role;rb.className='role-badge '+me.role;
       if(!view||view==='global')view=me.role==='manager'?'produccion':'profile';
       await refresh();
+      // Se actualiza solo cada 5 minutos mientras la pestaña está a la vista (sin tener que recargar).
+      if(!window._autoRef) window._autoRef=setInterval(()=>{ if(document.visibilityState==='visible' && !document.getElementById('kd-overlay')) refresh(); }, 5*60*1000);
     });
     // Autorizado si: manager/admin (rol de Settings) · usuario+clave creado por Saúl · o persona real
     // ¿Está embebido DENTRO del CRM (custom menu link)? Ahí el CRM ya autenticó al usuario,
