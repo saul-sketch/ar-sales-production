@@ -943,8 +943,8 @@
         window._outcomeByPerson=obp;
         // ===== Resultado por FECHA DE LA CITA (única fuente del show rate) =====
         try{
-          const cf=await fetch(`${SUPA_URL}/rest/v1/rpc/appt_por_fecha_cita`,{method:'POST',headers:SUPA_HEADERS,body:_body});
-          window._citaFecha=(await arrOf(cf)).map(x=>{ const nm=rid[x.created_by_user_id]; return {ln:nm?canonName(nm).toLowerCase():'',loc:CAL_LOC[x.calendar_id]||'otro',estado:x.estado,n:+x.n||0}; });
+          const cf=await fetch(`${SUPA_URL}/rest/v1/rpc/appt_por_dia_cita`,{method:'POST',headers:SUPA_HEADERS,body:_body});
+          window._citaFecha=(await arrOf(cf)).map(x=>{ const nm=rid[x.created_by_user_id]; return {ln:nm?canonName(nm).toLowerCase():'',loc:CAL_LOC[x.calendar_id]||'otro',d:x.d,estado:x.estado,n:+x.n||0}; });
         }catch(e){ window._citaFecha=[]; }
         // ===== Citas sin marcar — MISMO período y misma lógica que el bucket 'pending_stale' del show ratio =====
         try{
@@ -1167,6 +1167,7 @@
       const s=buildStats();
       if(view==='profile'&&profileCtx){renderProfilePage(s);return;}
       if(view==='settings'){renderSettings();return;}
+      if(view==='ficha'){renderFicha(s);return;}
       if(view==='produccion'){renderProduccion(s);return;}
       if(view==='resumen'){renderResumen(s);return;}
       if(view==='setters'){renderRoleView(s,'setter');return;}
@@ -1525,9 +1526,9 @@
       return o;
     }
     const META_TIENDA=35;
-    function renderProduccion(s){
+    /* Personas y sus visitas: la MISMA cuenta para la tabla de Producción y para la ficha individual. */
+    function prodPersonas(s){
       const dialer=window._dialerByAgent||{}, teamMap=window._agentTeam||{}, names=window._agentNames||{};
-      window._prodRec={}; _prodKey=0;
       // Por persona: registros de visita agrupados por origen
       const P={};
       const eP=name=>{const k=name.toLowerCase(); if(!P[k])P[k]={name,key:k,team:teamMap[k]||null,calls:0,contacts:0,minutes:0,sms:0,citas:0,apps:0,recs:[]}; return P[k];};
@@ -1559,6 +1560,96 @@
       // por otro lado, para que no se pierda su trabajo.
       const appsMap = appsDelPeriodo();
       Object.entries(appsMap).forEach(([k,n])=>{ eP(canonName(names[k]||k)||k).apps += n; });
+      return P;
+    }
+
+
+    // ===== Ficha individual: el día a día de una persona, con la misma cuenta que Producción =====
+    function abrirFicha(key){ window._fichaKey=key; navigate('ficha'); }
+    function renderFicha(s){
+      const P=prodPersonas(s), p=P[window._fichaKey];
+      const mc=document.getElementById('main-content');
+      const volver=`<button class="back-btn" onclick="navigate('produccion')">← Producción</button>`;
+      if(!p){ mc.innerHTML=volver+`<div class="section-card" style="margin-top:12px;">Sin actividad de esta persona en ${periodLabel()}.</div>`; return; }
+      const key=p.key, isCC=p.team==='cc';
+      const equipo={cc:'Call Center',orlando:'Vendedor de Orlando',kissimmee:'Vendedor de Kissimmee'}[p.team]||'Sin equipo';
+      const {from,to}=periodRange();
+      // ---- datos por día ----
+      const D={}; const dia=d=>D[d]||(D[d]={calls:0,contacts:0,minutes:0,sms:0,apps:0,agend:0,cShow:0,cVenc:0,cSin:0,recs:[]});
+      (window._recon||[]).forEach(r=>{ if(!inPeriod(r.recon_date))return; const v=((r.detail||{}).by_agent_status||{})[key]; if(!v)return;
+        const o=dia(String(r.recon_date).slice(0,10)); o.calls+=v.calls||0; o.contacts+=v.contacts||0; o.minutes+=v.minutes||0; o.sms+=v.sms||0; });
+      const hoy=todayISO(); if(inPeriod(hoy)){ const v=(window._liveTodayByAgent||{})[key]; if(v){ const o=dia(hoy); o.calls+=v.calls||0; o.contacts+=v.contacts||0; o.minutes+=v.minutes||0; o.sms+=v.sms||0; } }
+      Object.entries((window._apptsDailyByName||{})[key]||{}).forEach(([d,n])=>{ dia(String(d).slice(0,10)).agend+=n; });
+      (window._citaFecha||[]).forEach(x=>{ if(x.ln!==key||!x.d)return; const o=dia(String(x.d).slice(0,10));
+        if(x.estado==='showed'){o.cShow+=x.n;o.cVenc+=x.n;} else if(x.estado==='noshow'||x.estado==='cancelled'){o.cVenc+=x.n;} else if(x.estado==='sin_marcar'){o.cVenc+=x.n;o.cSin+=x.n;} });
+      (window._appsPorPersona||[]).forEach(a=>{ const dd=String(a.dia||''); if(dd<from||dd>to)return; if(canonName(clean(a.vendedor)).toLowerCase()!==key)return; dia(dd).apps++; });
+      p.recs.forEach(v=>{ if(v._date) dia(String(v._date).slice(0,10)).recs.push(v); });
+      const dias=Object.keys(D).sort();
+      const T={calls:0,contacts:0,minutes:0,sms:0,apps:0,agend:0,cShow:0,cVenc:0,cSin:0};
+      dias.forEach(d=>Object.keys(T).forEach(k=>T[k]+=D[d][k]));
+      const A=prodAgg(p.recs), act=A.vend-A.cancel;
+      const propias=(x=>x.vend-x.cancel)(prodAgg(isCC?p.recs:p.recs.filter(v=>prodOrigin(v)==='Propio'&&!v._apoyo)));
+      const DL=diasLaborablesMes(); const proy=n=>DL?Math.round(n/DL.elapsed*DL.total*10)/10:null;
+      const pctT=(n,d)=>d>0?Math.round(n/d*100)+'%':'';
+      const sr=T.cVenc?Math.round(T.cShow/T.cVenc*100):null;
+      const colSr=r=>r>=60?'#059669':r>=45?'#b45309':'#dc2626';
+      const n0=n=>Math.round(n||0).toLocaleString('en-US');
+      const tj=(lbl,val,nota,col)=>`<div class="section-card" style="flex:1;min-width:118px;padding:11px 14px;margin-bottom:0;"><div style="font-size:11px;color:var(--gray-500);font-weight:600;white-space:nowrap;">${lbl}</div><div style="font-size:24px;font-weight:800;line-height:1.15;color:${col||'var(--gray-900)'};">${val}</div><div style="font-size:11px;font-weight:600;color:var(--gray-500);line-height:1.25;">${nota||'&nbsp;'}</div></div>`;
+      const nDias=dias.filter(d=>D[d].calls>0||D[d].recs.length>0||D[d].agend>0).length||1;
+      const tarjetas=`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
+        ${tj('Llamadas',n0(T.calls),`${n0(T.calls/nDias)} por día trabajado`)}
+        ${tj('Contactos',n0(T.contacts),`${n0(T.minutes)} minutos hablados`)}
+        ${tj('Citas agendadas',n0(T.agend),`${(T.agend/nDias).toFixed(1)} por día trabajado`)}
+        ${tj('Llegaron a su cita',sr===null?'0':sr+'%',T.cVenc?`${T.cShow} de ${T.cVenc} citas${T.cSin?` · ${T.cSin} sin marcar`:''}`:'sin citas vencidas',sr===null?null:colSr(sr))}
+        ${tj('Visitas',A.visitas,isCC?'de sus citas':'que llevó')}
+        ${tj('Aplicaron',A.aplico,pctT(A.aplico,A.visitas)+' de visitas')}
+        ${tj('Aprobados',A.aprob,pctT(A.aprob,A.aplico)+' de aplicados')}
+        ${tj('Vendidos',fmtW(act),A.pareja?`${A.pareja} en pareja`:pctT(A.vend,A.aprob)+' de aprobados','#059669')}
+        ${DL?tj('Proyección propia',fmtW(proy(propias)),`con ${fmtW(propias)} propias`,propias>0?'#b45309':'#dc2626'):''}
+        ${DL?tj('Proyección total',fmtW(proy(act)),`día ${DL.elapsed} de ${DL.total} de trabajo`):''}
+      </div>`;
+      // ---- tabla día por día ----
+      const DS=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+      const fd=d=>{const x=new Date(d+'T00:00:00');return `${DS[x.getDay()]} ${x.getDate()} ${MONTHS[x.getMonth()].slice(0,3).toLowerCase()}`;};
+      const z=(n,fuerte)=>n?`<span style="font-weight:${fuerte?800:600};">${typeof n==='number'?fmtW(n):n}</span>`:'<span style="color:var(--gray-300);">0</span>';
+      const filas=dias.slice().reverse().map(d=>{ const o=D[d], a=prodAgg(o.recs);
+        const cita=o.cVenc?`<span style="font-weight:700;color:${colSr(Math.round(o.cShow/o.cVenc*100))};">${o.cShow} de ${o.cVenc}</span>${o.cSin?` <span style="color:#dc2626;font-size:11px;">· ${o.cSin} sin marcar</span>`:''}`:'<span style="color:var(--gray-300);">0</span>';
+        return `<tr style="border-top:1px solid var(--gray-100);"><td style="white-space:nowrap;font-weight:700;">${fd(d)}</td>
+          <td style="text-align:right;">${z(o.calls?n0(o.calls):0)}</td><td style="text-align:right;">${z(o.contacts)}</td><td style="text-align:right;">${z(o.minutes?n0(o.minutes):0)}</td><td style="text-align:right;">${z(o.sms?n0(o.sms):0)}</td>
+          <td style="text-align:right;">${z(o.apps)}</td><td style="text-align:right;">${z(o.agend)}</td><td style="text-align:center;">${cita}</td>
+          <td style="text-align:center;">${z(a.visitas,1)}</td><td style="text-align:center;">${z(a.aplico)}</td><td style="text-align:center;">${z(a.aprob)}</td><td style="text-align:center;color:#059669;">${z(a.vend-a.cancel,1)}</td></tr>`; }).join('');
+      const th=(t,al)=>`<th style="text-align:${al||'right'};padding:8px 10px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--gray-500);white-space:nowrap;">${t}</th>`;
+      const tabla=`<div class="section-card" style="padding:0;overflow:hidden;margin-top:12px;"><div style="padding:12px 16px 4px;font-weight:800;font-size:15px;">Día por día</div><div class="table-wrap"><table style="width:100%;border-collapse:collapse;font-size:14px;"><thead><tr>
+        ${th('Día','left')}${th('Llamadas')}${th('Contactos')}${th('Minutos')}${th('SMS')}${th('Aplicaciones')}${th('Citas agendadas')}${th('Citas del día que llegaron','center')}${th('Visitas','center')}${th('Aplicó','center')}${th('Aprobó','center')}${th('Vendió','center')}</tr></thead>
+        <tbody>${filas||`<tr><td colspan="12" class="empty">Sin actividad en el período</td></tr>`}</tbody></table></div></div>`;
+      // ---- visitas una por una ----
+      const res=v=>v.sale===true?(v.cancelled===true?'<span style="color:#dc2626;font-weight:700;">Vendió y canceló</span>':'<span style="color:#059669;font-weight:800;">Vendió</span>'):v.result==='approved'?'<span style="color:#b45309;font-weight:700;">Aprobado, no compró</span>':v.result==='denied'?'<span style="color:#dc2626;">Negado</span>':v.applied===true?'Aplicó':'<span style="color:var(--gray-500);">No aplicó</span>';
+      const otro=v=>{ const cs=[...new Set([canonName(clean(v.closer)),canonName(clean(v.closer2))].filter(Boolean))].filter(c=>c.toLowerCase()!==key); const st=canonName(clean(v.setter));
+        const partes=[]; if(cs.length)partes.push((isCC?'Atendió ':'Con ')+cs.join(' y ')); if(!isCC&&v.scheduled_by==='Call Center'&&st)partes.push('Cita de '+st); return partes.join(' · '); };
+      const vis=p.recs.slice().sort((a,b)=>String(b._date).localeCompare(String(a._date))).map(v=>`<tr style="border-top:1px solid var(--gray-100);">
+        <td style="white-space:nowrap;font-weight:700;">${fd(String(v._date).slice(0,10))}</td><td>${escapeHtml(v.name||'Sin nombre')}</td><td>${prodOrigin(v)==='Propio'?'Propia':prodOrigin(v)==='Walk-in'?'Llegó sin cita':prodOrigin(v)}</td><td>${escapeHtml(v._loc||'')}</td><td>${res(v)}${v._apoyo?' <span style="color:#6366f1;font-size:11px;font-weight:700;">· apoyo, medio carro</span>':(v.sale===true&&v._w<1?' <span style="color:#6366f1;font-size:11px;font-weight:700;">· en pareja</span>':'')}</td><td style="color:var(--gray-600);">${escapeHtml(otro(v))}</td></tr>`).join('');
+      const tvis=`<div class="section-card" style="padding:0;overflow:hidden;margin-top:12px;"><div style="padding:12px 16px 4px;font-weight:800;font-size:15px;">Sus visitas, una por una <span style="font-weight:600;color:var(--gray-500);font-size:13px;">· ${p.recs.length}</span></div><div class="table-wrap"><table style="width:100%;border-collapse:collapse;font-size:14px;"><thead><tr>${th('Día','left')}${th('Cliente','left')}${th('De dónde vino','left')}${th('Tienda','left')}${th('Resultado','left')}${th('Con quién','left')}</tr></thead><tbody>${vis||`<tr><td colspan="6" class="empty">Sin visitas en el período</td></tr>`}</tbody></table></div></div>`;
+      mc.innerHTML=`<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">${volver}
+          <div><div class="page-title" style="margin:0;">${escapeHtml(p.name)}</div><div class="page-sub" style="margin:0;">${equipo} · ${periodLabel()}</div></div></div>
+        ${tarjetas}
+        <div class="section-card" style="margin-top:12px;padding:12px 16px;"><div style="font-weight:800;font-size:15px;">Su ritmo día por día</div><div id="ficha-graf" style="height:250px;"></div></div>
+        ${tabla}${tvis}`;
+      mc.querySelectorAll('td').forEach(td=>{ if(!td.style.padding) td.style.padding='7px 10px'; });
+      if(typeof ApexCharts!=='undefined' && dias.length){
+        const el=document.getElementById('ficha-graf');
+        const ch=new ApexCharts(el,{ chart:{type:'line',height:250,toolbar:{show:false},fontFamily:'inherit',animations:{enabled:false}},
+          series:[{name:'Llamadas',type:'column',data:dias.map(d=>D[d].calls)},{name:'Citas agendadas',type:'line',data:dias.map(d=>D[d].agend)},{name:'Visitas',type:'line',data:dias.map(d=>prodAgg(D[d].recs).visitas)},{name:'Vendidos',type:'line',data:dias.map(d=>{const a=prodAgg(D[d].recs);return a.vend-a.cancel;})}],
+          colors:['#c7d2fe','#2563eb','#f97316','#059669'], stroke:{width:[0,3,3,3],curve:'straight'}, markers:{size:[0,4,4,5]},
+          xaxis:{categories:dias.map(d=>fd(d)),labels:{style:{fontSize:'11px'}}},
+          yaxis:[{seriesName:'Llamadas',title:{text:'Llamadas'},labels:{formatter:v=>Math.round(v)}},{seriesName:'Citas agendadas',opposite:true,title:{text:'Citas, visitas y ventas'},min:0,labels:{formatter:v=>Math.round(v*10)/10}},{seriesName:'Citas agendadas',show:false,min:0},{seriesName:'Citas agendadas',show:false,min:0}],
+          dataLabels:{enabled:false}, legend:{position:'top',horizontalAlign:'left'}, grid:{borderColor:'#eef0f3'} });
+        ch.render(); _charts['ficha-graf']=ch;
+      }
+    }
+    function renderProduccion(s){
+      const dialer=window._dialerByAgent||{}, teamMap=window._agentTeam||{}, names=window._agentNames||{};
+      window._prodRec={}; _prodKey=0;
+      const P=prodPersonas(s);
       const teamF=window._prodTeam||'all';
       // Cómo se saca el número de cada columna, para poder ordenar por cualquiera.
       // Es el MISMO cálculo que pinta la celda, no una copia: si cambia uno cambia el otro.
@@ -1663,7 +1754,7 @@
         const mainLbl = (open && !isCC) ? 'Propio' : 'TOTAL';
         const fuera = yaNoEsta(p);
         const summary=`<tr class="clickable-row" onclick="toggleProd('${p.key}')" style="border-top:1px solid var(--gray-200);${open?'background:var(--gray-100);':fuera?'background:var(--gray-50);':''}${fuera&&!open?'opacity:.62;':''}">
-          <td style="white-space:nowrap;"><div style="display:flex;align-items:center;gap:9px;"><div><div style="font-weight:700;">${escapeHtml(p.name)}${fuera?'<span style="font-size:9px;font-weight:600;color:var(--gray-400);border:1px solid var(--gray-300);border-radius:100px;padding:1px 6px;margin-left:6px;vertical-align:middle;" title="Ya no tiene usuario activo en el CRM">inactivo</span>':''} <span style="color:var(--gray-400);font-size:13px;">${open?'▾':'▸'}</span></div><div style="font-size:11px;color:var(--gray-400);font-weight:400;">${efTeamLabel(p.team)} · ${mainLbl}</div></div></div></td>
+          <td style="white-space:nowrap;"><div style="display:flex;align-items:center;gap:9px;"><div><div style="font-weight:700;">${escapeHtml(p.name)}${fuera?'<span style="font-size:9px;font-weight:600;color:var(--gray-400);border:1px solid var(--gray-300);border-radius:100px;padding:1px 6px;margin-left:6px;vertical-align:middle;" title="Ya no tiene usuario activo en el CRM">inactivo</span>':''} <span style="color:var(--gray-400);font-size:13px;">${open?'▾':'▸'}</span>${p.name===SIN_CERRADOR?'':` <button onclick="event.stopPropagation();abrirFicha('${escapeAttr(p.key)}')" style="margin-left:8px;border:1px solid var(--gray-300);background:#fff;border-radius:7px;padding:2px 8px;font-size:11px;font-weight:700;color:#1d4ed8;cursor:pointer;font-family:inherit;">Ver día a día ›</button>`}</div><div style="font-size:11px;color:var(--gray-400);font-weight:400;">${efTeamLabel(p.team)} · ${mainLbl}</div></div></div></td>
           ${bcell(p.calls,'calls')}${bcell(p.contacts,'contacts')}${bcell(p.minutes,'minutes')}${bcell(p.sms,'sms')}${dcell(p.apps)}${citaTd(p.citas,showDe(p.key))}
           ${firstFunnel}
         </tr>`;
