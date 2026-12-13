@@ -26,13 +26,17 @@ const json = (o: unknown, status = 200) =>
 const SB = { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, "Content-Type": "application/json" };
 const GH = { Authorization: `Bearer ${GHL_TOKEN}`, Accept: "application/json" };
 
+// Quién es el dueño de la sesión (para dejar constancia de quién marca cada cita).
+let QUIEN: { nombre?: string; email?: string } = {};
 async function sesionValida(tok: string): Promise<boolean> {
+  QUIEN = {};
   if (!tok || tok.length < 16) return false;
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/ar_sesiones?token=eq.${encodeURIComponent(tok)}&select=creado_at,vence_at&limit=1`, { headers: SB });
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/ar_sesiones?token=eq.${encodeURIComponent(tok)}&select=creado_at,vence_at,nombre,email&limit=1`, { headers: SB });
   if (!r.ok) return false;
   const rows = await r.json();
   if (!Array.isArray(rows) || !rows[0]) return false;
   const s = rows[0];
+  QUIEN = { nombre: s.nombre ?? undefined, email: s.email ?? undefined };
   const vence = s.vence_at ? Date.parse(s.vence_at) : Date.parse(s.creado_at) + 120 * 86400000;
   return vence > Date.now();
 }
@@ -142,6 +146,11 @@ serve(async (req) => {
       await fetch(`${SUPABASE_URL}/rest/v1/ghl_appointments?id=eq.${encodeURIComponent(appointmentId)}`, {
         method: "PATCH", headers: { ...SB, Prefer: "return=minimal" }, body: JSON.stringify({ status }),
       });
+      // Constancia: quién marcó, qué puso y a qué hora (el CRM no guarda quién fue).
+      await fetch(`${SUPABASE_URL}/rest/v1/ar_citas_marcas`, {
+        method: "POST", headers: { ...SB, Prefer: "return=minimal" },
+        body: JSON.stringify({ appointment_id: appointmentId, estatus: status, marcado_por: body.usuario || QUIEN.nombre || null, correo: QUIEN.email || null }),
+      }).catch(() => {});
       return json({ ok: true });
     }
 
